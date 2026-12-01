@@ -6,140 +6,223 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>系统管理 · 渝新欧订舱</title>
+<link rel="stylesheet" href="static/webd.css">
 <style>
-  :root {
-    --bg:#f5f6f8; --surface:#ffffff; --border:#e5e7eb; --border-light:#f3f4f6;
-    --text:#1f2937; --text-secondary:#6b7280; --title:#111827;
-    --primary:#0f6e56; --primary-hover:#0c5a45; --primary-soft:#e6f4f1;
-    --danger:#dc2626; --danger-soft:#fef2f2;
-    --radius-sm:8px; --radius-md:12px;
-    --shadow-sm:0 1px 2px rgba(0,0,0,.04); --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04); --shadow-lg:0 10px 25px -5px rgba(0,0,0,.08);
-    --transition:all .15s ease;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
-  header { background:var(--primary); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  header a { color:#cfe8df; text-decoration:none; font-size:13px; }
-  header a:hover { text-decoration:underline; }
-  .tabs { display:flex; gap:6px; background:var(--surface); border-bottom:1px solid var(--border); padding:8px 12px; overflow-x:auto; }
-  .tab { padding:7px 16px; cursor:pointer; border-radius:999px; border:1px solid transparent; white-space:nowrap; font-size:13px; color:var(--text-secondary); transition:var(--transition); }
-  .tab:hover { background:var(--bg); }
-  .tab.active { background:var(--primary-soft); color:var(--primary); border-color:rgba(15,110,86,.2); font-weight:600; }
-  main { padding:16px; max-width:1100px; margin:0 auto; }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--shadow-sm); padding:16px; margin-bottom:16px; }
-  .card h3 { margin:0 0 10px; font-size:14px; color:var(--title); }
-  table { border-collapse:collapse; width:100%; font-size:13px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
-  th,td { border-bottom:1px solid var(--border-light); padding:8px 10px; text-align:left; word-break:break-all; }
-  th { background:var(--primary-soft); color:var(--primary); font-weight:600; }
-  tbody tr:nth-child(even) { background:#fafafa; }
-  tbody tr:last-child td { border-bottom:none; }
-  .ok { color:var(--primary); font-weight:600; }
-  .bad { color:var(--danger); font-weight:600; }
-  .muted { color:var(--text-secondary); }
-  button { background:var(--primary); color:#fff; border:none; border-radius:var(--radius-sm); padding:7px 14px; cursor:pointer; font-size:13px; transition:var(--transition); }
-  button:hover { background:var(--primary-hover); }
-  button.ghost { background:var(--surface); color:var(--primary); border:1px solid var(--primary); }
-  button.ghost:hover { background:var(--primary-soft); }
-  button.danger { background:var(--danger); }
-  button.danger:hover { background:#b91c1c; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  input,select { border:1px solid var(--border); border-radius:var(--radius-sm); padding:7px 10px; font-size:13px; background:var(--surface); color:var(--text); outline:none; }
-  input:focus,select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(15,110,86,.1); }
-  input { width:100%; }
-  pre.logbox { background:#10201a; color:#c9e8dc; padding:12px; border-radius:var(--radius-sm); overflow:auto; max-height:65vh; font-size:12px; line-height:1.5; white-space:pre-wrap; margin:0; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
-  /* ⚠️ 必须带 !important：本页 .modal-mask 在后方定义 display:flex，
-     特异性相同会覆盖 display:none，导致被 .hidden 遮住的弹窗默认显示且关不掉。 */
-  .hidden { display:none !important; }
-  #denied { text-align:center; padding:80px 20px; }
-  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; background:var(--primary-soft); color:var(--primary); font-weight:500; }
-  .tr-disabled { opacity:.55; }
-  .modal-mask { position:fixed; inset:0; z-index:600; background:rgba(15,23,42,.35); display:flex; align-items:center; justify-content:center; padding:20px; }
-  .modal-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); padding:18px; width:460px; max-width:100%; }
-  .modal-card h3 { margin:0 0 6px; font-size:15px; color:var(--title); }
-  .modal-card label { display:block; margin:10px 0 4px; font-size:13px; color:var(--text-secondary); }
-  .pw-result { margin-top:12px; padding:10px; background:var(--primary-soft); border-radius:var(--radius-sm); word-break:break-all; }
-  /* 「显示密码」眼睛按钮（2026-10-26）；后台不引 style.css，故此处单列一份 */
-  .pw-wrap { position: relative; display: block; }
-  .pw-wrap input { width: 100%; padding-right: 38px; }
-  .pw-eye {
-    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    background: none; border: none; padding: 4px 6px; cursor: pointer;
-    font-size: 15px; line-height: 1; opacity: .55; border-radius: 4px;
-  }
-  .pw-eye:hover { opacity: 1; background: rgba(0,0,0,.05); }
-  .pw-eye.on { opacity: 1; }
-  .pw-wrap input[type="password"]::-ms-reveal,
-  .pw-wrap input[type="password"]::-ms-clear { display: none; }   /* 只作用于自绘眼睛的框；登录框保留原生眼睛 */
-  @media (max-width:640px){ main{padding:8px;} th,td{padding:5px 6px;font-size:12px;} }
+/* Web D 视觉适配层：颜色 / 圆角 / 字体 / 组件样式一律取 static/webd.css。
+   本段只做旧类名 -> Web D Token 的映射与业务特有布局，不定义第二套配色。 */
+/* ===== Web D 视觉适配层 =====
+ * 变量与组件样式一律取自 static/webd.css（原样复制自 prototype/webd.tokens.css）。
+ * 本段只把旧类名 / 旧变量名映射到 Web D Token，不定义第二套配色、圆角或字体。
+ */
+:root{
+  --bg:var(--ds-canvas); --surface:var(--ds-surface); --border:var(--ds-border); --border-light:var(--ds-divider);
+  --text:var(--ds-text); --text-secondary:var(--ds-text-secondary); --title:var(--ds-text-strong);
+  --primary:var(--ds-primary); --primary-hover:var(--ds-primary-hover); --primary-soft:var(--ds-primary-soft);
+  --danger:var(--ds-danger); --warn:var(--ds-warning);
+  /* 浅色底沿用 Web D 语义色的 8% 混合；旧浏览器回落到下方静态值 */
+  --danger-soft:#FEF3F4; --warn-soft:#FFF8E8;
+  --danger-soft:color-mix(in srgb, var(--ds-danger) 8%, var(--ds-surface));
+  --warn-soft:color-mix(in srgb, var(--ds-warning) 8%, var(--ds-surface));
+  --radius-sm:var(--ds-control-radius); --radius-md:var(--ds-radius);
+  --shadow-sm:var(--ds-shadow-floating); --shadow:var(--ds-shadow-floating); --shadow-lg:var(--ds-shadow-overlay);
+  --transition:all .15s ease;
+}
+.hidden{display:none!important}
+body{margin:0;background:var(--ds-canvas);color:var(--ds-text);font-size:14px}
+.muted{color:var(--ds-text-secondary);font-size:12px}
+.ok{color:var(--ds-success);font-weight:600}
+.bad{color:var(--ds-danger);font-weight:600}
+.tr-disabled{opacity:.55}
+code{background:var(--ds-sunken);color:var(--ds-text);padding:1px 5px;border-radius:var(--ds-control-radius);font-size:12px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-primary-soft);color:var(--ds-primary-text);font-size:12px;font-weight:500}
 
-  /* 草单机器人配置卡 */
-  .switch-row { display:flex; align-items:center; gap:10px; font-weight:600; color:var(--title); }
-  .switch { position:relative; display:inline-block; width:46px; height:25px; }
-  .switch input { opacity:0; width:0; height:0; }
-  .slider { position:absolute; cursor:pointer; inset:0; background:#cbd5e1; border-radius:999px; transition:var(--transition); }
-  .slider:before { content:""; position:absolute; height:19px; width:19px; left:3px; top:3px; background:#fff; border-radius:50%; transition:var(--transition); }
-  .switch input:checked + .slider { background:var(--primary); }
-  .switch input:checked + .slider:before { transform:translateX(21px); }
-  .kv { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px dashed var(--border-light); font-size:13px; }
-  .kv:last-child { border-bottom:none; }
-  .kv span { color:var(--text-secondary); }
-  .kv b { color:var(--title); font-weight:600; }
-  textarea { border:1px solid var(--border); border-radius:var(--radius-sm); padding:7px 10px; font-size:13px; background:var(--surface); color:var(--text); outline:none; resize:vertical; }
-  textarea:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(15,110,86,.1); }
-  .cfg-edit-input { width:100%; padding:5px 7px; }
-  table input.cfg-edit-input { font-size:13px; }
+/* 壳层：尺寸 / 配色全部取自 webd.css，这里只补业务节点布局 */
+.topbar .who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ds-text-secondary);font-size:12px}
+.topbar a{color:var(--ds-primary-text);font-size:13px;text-decoration:none}
+.topbar a:hover{text-decoration:underline}
+.system-tab{display:flex;align-items:center}
+.page-panel-body{display:flex;flex-direction:column;gap:14px;padding:16px}
+.wd-tabpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.page-panel{overflow:visible}
+.sider a.menu-leaf{text-decoration:none}
+.sider a.menu-leaf[aria-current="page"]{background:var(--ds-primary-soft);color:var(--ds-primary-text);font-weight:500;box-shadow:inset 3px 0 0 var(--ds-primary)}
+
+/* 卡片 / 分区 */
+.card{min-width:0;padding:16px;margin:0;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);box-shadow:none}
+.card h3{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text-strong);font-size:14px;font-weight:600}
+.card h3 button{vertical-align:middle}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+
+/* 按钮：与 .list-button 同一套外观 */
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:var(--transition)}
+button:hover,.btn:hover{border-color:var(--ds-control-border-hover);background:var(--ds-sunken);color:var(--ds-text)}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.list-button.primary,.btn-primary{border-color:var(--ds-primary-action);background:var(--ds-primary-action);color:var(--ds-surface)}
+.list-button.primary:hover,.btn-primary:hover{background:var(--ds-primary-hover);border-color:var(--ds-primary-hover);color:var(--ds-surface)}
+button.ghost{color:var(--ds-primary-text)}
+button.ghost:hover{background:var(--ds-primary-soft);border-color:var(--ds-primary);color:var(--ds-primary-text)}
+button.danger,.btn-danger{border-color:var(--ds-danger);background:var(--ds-danger);color:var(--ds-surface)}
+button.danger:hover,.btn-danger:hover{filter:brightness(.92);color:var(--ds-surface)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}
+
+/* 表单控件 */
+input,select,textarea{min-width:0;height:32px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ds-control-border-focus);box-shadow:0 0 0 2px var(--ds-focus-ring)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]){width:100%}
+input[type=checkbox],input[type=radio]{width:auto;height:auto;accent-color:var(--ds-primary)}
+input[type=file]{width:auto;height:auto;padding:6px 10px}
+select{width:auto;max-width:100%}
+textarea{height:auto;padding:8px 10px;resize:vertical}
+
+/* 表格：仅表格容器局部横向滚动，页面本身不出现横向滚动 */
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--ds-surface);font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text);text-align:left;white-space:nowrap}
+th{height:40px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-weight:500}
+tbody tr:hover td{background:var(--ds-surface-subtle)}
+.list-table-region{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--ds-divider);border-radius:var(--ds-control-radius)}
+.list-table-region table{min-width:100%}
+.list-table-region td,.list-table-region th{white-space:nowrap}
+
+/* 内容 Tabs */
+.tabs.content-tabs{display:flex;align-items:stretch;gap:4px;min-height:44px;padding:0 8px;margin:0 0 14px;border-bottom:1px solid var(--ds-divider);background:var(--ds-surface);overflow-x:auto;flex-wrap:nowrap}
+.tab.content-tab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:0;background:transparent;color:var(--ds-text-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;transition:none}
+.tab.content-tab:hover{color:var(--ds-text);background:var(--ds-surface-subtle)}
+.tab.content-tab.active{color:var(--ds-text-strong);font-weight:600;background:transparent;border-color:transparent}
+.tab.content-tab.active::after{position:absolute;right:10px;bottom:-1px;left:10px;height:2px;background:var(--ds-primary);content:""}
+.tab-count{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 6px;border-radius:999px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-size:12px;line-height:20px}
+.tab.content-tab.active .tab-count{background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+
+/* 列表区组件（沿用原型同名类） */
+.card .list-search{padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--ds-divider)}
+.card .list-toolbar{padding:0;min-height:0;background:transparent;justify-content:flex-start}
+.card .list-pagination{padding:10px 0 0;margin-top:4px;min-height:0;border-top:1px solid var(--ds-divider);justify-content:flex-start}
+.list-pagination button{width:auto;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:4px}
+.card .notice-line{padding:8px 12px;margin:0 0 12px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);font-size:12px}
+
+/* 模态弹框：遮罩 + 居中 + 三段（类名均来自 webd.css） */
+#loginModal,#resetModal{display:block}
+#loginModal.hidden,#resetModal.hidden{display:none!important}
+.list-modal{top:50%;left:50%;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 64px);border-radius:var(--ds-overlay-radius);transform:translate(-50%,-50%)}
+.list-overlay-body label{display:block;margin:10px 0 4px;color:var(--ds-text-secondary);font-size:13px}
+.list-overlay-body p{margin:0 0 8px}
+.list-overlay-footer .row{margin:0}
+.list-close{font-size:18px;line-height:1}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:38px}
+.pw-eye{position:absolute;right:6px;top:50%;height:28px;padding:0 6px;border:0;background:transparent;color:var(--ds-text-secondary);font-size:15px;line-height:1;opacity:.55;transform:translateY(-50%)}
+.pw-eye:hover{opacity:1;background:var(--ds-sunken)}
+.pw-eye.on{opacity:1}
+.pw-wrap input[type="password"]::-ms-reveal,.pw-wrap input[type="password"]::-ms-clear{display:none}
+.pw-result{margin-top:12px;padding:10px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);background:var(--ds-primary-soft);color:var(--ds-primary-text);word-break:break-all}
+/* ===== admin.html 业务特有规则 ===== */
+#denied{display:grid;place-items:center;min-height:240px;padding:40px;text-align:center;color:var(--ds-text-secondary)}
+#denied.hidden{display:none!important}
+pre.logbox{background:var(--ds-text-strong);color:var(--ds-surface);padding:12px;border-radius:var(--ds-control-radius);overflow:auto;max-height:65vh;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:0}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--ds-divider);font-size:13px}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--ds-text-secondary)}
+.kv b{color:var(--ds-text-strong);font-weight:600}
+.switch-row{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ds-text-strong)}
+.switch{position:relative;display:inline-block;width:46px;height:25px}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;inset:0;background:var(--ds-control-border);border-radius:999px;transition:var(--transition)}
+.slider:before{content:"";position:absolute;height:19px;width:19px;left:3px;top:3px;background:var(--ds-surface);border-radius:50%;transition:var(--transition)}
+.switch input:checked + .slider{background:var(--ds-primary)}
+.switch input:checked + .slider:before{transform:translateX(21px)}
+.cfg-edit-input{width:100%;padding:5px 7px}
+table input.cfg-edit-input{font-size:13px}
+.bot-card{background:var(--ds-surface);transition:var(--transition)}
+.bot-card:hover{border-color:var(--ds-control-border-hover)}
+#errList a{color:var(--ds-primary-text);text-decoration:none}
+#errList a:hover{text-decoration:underline}
+#errList>div{padding:6px 0;border-bottom:1px solid var(--ds-divider)}
+#errList>div:last-child{border-bottom:none}
+#optList .row,#optList>div{padding:6px 0;border-bottom:1px solid var(--ds-divider)}
+.list-status{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+
 </style>
 </head>
 <body>
-<header>
-  <h1>🛠 系统管理</h1>
-  <span id="who" class="badge"></span>
-  <select id="whoSel" class="hidden"></select>
-  <a href="./">← 返回订舱数据管理</a>
-</header>
-
-<div id="denied" class="hidden">
+<div id="denied" class="hidden card">
   <h2>⛔ 无权限</h2>
   <p class="muted">该页面仅限管理员使用。</p>
 </div>
 
 <!-- 登录弹层（G3：与 index.html loginModal 等价；未登录访问受保护接口 → 401 → 弹出本层） -->
-<div id="loginModal" class="hidden">
-  <div class="card" style="max-width:420px;margin:80px auto">
-    <h3>渝新欧 · 订舱数据管理 — 请登录</h3>
-    <p class="muted">服务端 session，关闭页面后需重新登录除非勾选记住我</p>
-    <label>用户名 <input id="loginUser" type="text" autocomplete="username"></label>
-    <label>密码 <input id="loginPass" type="password" autocomplete="current-password"></label>
-    <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
-    <div id="loginErr" class="muted"></div>
-    <div class="row"><button id="loginGo">登录</button></div>
+<div id="loginModal" class="list-scrim hidden">
+  <div class="list-modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="list-overlay-header"><h2 id="loginTitle">请登录</h2></div>
+    <div class="list-overlay-body">
+      <p class="muted">渝新欧 · 订舱数据管理</p>
+      <p class="muted">服务端 session，关闭页面后需重新登录除非勾选记住我</p>
+      <label>用户名 <input id="loginUser" type="text" autocomplete="username"></label>
+      <label>密码 <input id="loginPass" type="password" autocomplete="current-password"></label>
+      <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
+      <div id="loginErr" class="muted"></div>
+    </div>
+    <div class="list-overlay-footer"><button id="loginGo" class="btn-primary">登录</button></div>
   </div>
 </div>
 
-<div id="app" class="hidden">
-  <div class="tabs">
-    <div class="tab active" data-tab="status">服务状态</div>
-    <div class="tab" data-tab="logs">转发日志</div>
-    <div class="tab" data-tab="config">配置管理</div>
-    <div class="tab" data-tab="price">价格维护</div>
-    <div class="tab" data-tab="options">选项维护</div>
-    <div class="tab" data-tab="trash">回收站</div>
-    <div class="tab hidden" data-tab="users">用户管理</div>
-  </div>
-  <main>
+<div id="app" class="web-d hidden">
+<aside class="sider">
+  <div class="brand"><span class="brand-mark">Y</span><span class="brand-copy">渝新欧订舱<small>运营后台</small></span></div>
+  <nav class="app-menu" aria-label="业务导航">
+    <a class="menu-leaf level-1" href="./"><span class="menu-label">订舱数据管理</span></a>
+    <a class="menu-leaf level-1" href="/manifest"><span class="menu-label">舱单导入</span></a>
+    <a class="menu-leaf level-1" href="/tuoshu"><span class="menu-label">托书生成</span></a>
+    <div class="menu-leaf level-1" aria-current="page"><span class="menu-label">系统管理</span></div>
+    <div class="menu-branch is-open has-active"><div class="menu-node level-1"><span class="menu-label">后台页签</span><span class="menu-chevron">›</span></div><div class="menu-children"><div class="menu-leaf level-2"><span class="menu-label">服务状态</span></div><div class="menu-leaf level-2"><span class="menu-label">转发日志</span></div><div class="menu-leaf level-2"><span class="menu-label">配置管理</span></div><div class="menu-leaf level-2"><span class="menu-label">价格维护</span></div><div class="menu-leaf level-2"><span class="menu-label">选项维护</span></div><div class="menu-leaf level-2"><span class="menu-label">回收站</span></div><div class="menu-leaf level-2"><span class="menu-label">用户管理</span></div><div class="menu-leaf level-2"><span class="menu-label">邮件待处理</span></div></div></div>
+  </nav>
+  <div class="collapse"><span class="collapse-label muted">Web D · 统一视觉</span></div>
+</aside>
+<header class="topbar">
+  <span class="breadcrumb">系统管理 / 后台运维</span>
+  <span class="who"><span id="who" class="badge"></span><select id="whoSel" class="hidden"></select></span>
+  <a href="./">← 返回订舱数据管理</a>
+</header>
+<nav class="system-tabs" aria-label="系统内页签">
+  <div class="tabs-viewport"><div class="tabs-list" role="tablist">
+    <div class="tab-item is-pinned"><span class="system-tab" role="tab" aria-selected="true">系统管理</span></div>
+  </div></div>
+  <div class="tab-tools"><span class="muted">运营后台</span></div>
+</nav>
+<main class="workspace">
+  <div class="page-host">
+    <div class="page-scope">
+      <article class="page-panel">
+        <div class="page-titlebar">
+          <div><h1>系统管理</h1></div>
+          <div class="list-page-actions"><span class="muted">服务 · 日志 · 配置 · 价格 · 选项 · 回收站 · 用户</span></div>
+        </div>
+        <div class="page-panel-body">
+          <div class="tabs content-tabs" role="tablist">
+            <div class="tab content-tab active" data-tab="status">服务状态</div>
+            <div class="tab content-tab" data-tab="logs">转发日志</div>
+            <div class="tab content-tab" data-tab="config">配置管理</div>
+            <div class="tab content-tab" data-tab="price">价格维护</div>
+            <div class="tab content-tab" data-tab="options">选项维护</div>
+            <div class="tab content-tab" data-tab="trash">回收站</div>
+            <div class="tab content-tab hidden" data-tab="users">用户管理</div>
+            <div class="tab content-tab hidden" data-tab="mailbot">邮件待处理</div>
+          </div>
     <!-- ============ 服务状态 ============ -->
-    <section id="tab-status">
+    <section id="tab-status" class="wd-tabpanel">
+      <div class="metric-strip">
+        <div class="metric-card"><div class="metric-label">本机服务</div><div class="metric-note">端口与运行状态</div></div>
+        <div class="metric-card"><div class="metric-label">邮件转发机器人</div><div class="metric-note">按配置开关判断；最近产出另列</div></div>
+        <div class="metric-card"><div class="metric-label">最近 48 小时</div><div class="metric-note">错误日志速览</div></div>
+      </div>
       <div class="card">
         <div class="row"><h3 style="margin:0">本机服务</h3>
           <button class="ghost" onclick="loadStatus()">刷新</button>
           <span id="statusTime" class="muted"></span></div>
-        <table id="svcTbl"><thead><tr><th>服务</th><th>端口</th><th>状态</th></tr></thead><tbody></tbody></table>
+        <div class="list-table-region"><table id="svcTbl"><thead><tr><th>服务</th><th>端口</th><th>状态</th></tr></thead><tbody></tbody></table></div>
       </div>
       <div class="card">
-        <h3>邮件转发机器人（定时运行，按最近产出判断）</h3>
-        <table id="botTbl"><thead><tr><th>机器人</th><th>状态</th><th>最近产出文件</th><th>时间</th></tr></thead><tbody></tbody></table>
+        <h3>邮件转发机器人（定时运行，按配置开关判断；最近产出另列）</h3>
+        <div class="list-table-region"><table id="botTbl"><thead><tr><th>机器人</th><th>状态</th><th>最近产出文件</th><th>时间</th></tr></thead><tbody></tbody></table></div>
       </div>
       <div class="card">
         <h3>最近 48 小时错误日志</h3>
@@ -148,9 +231,9 @@
     </section>
 
     <!-- ============ 转发日志 ============ -->
-    <section id="tab-logs" class="hidden">
+    <section id="tab-logs" class="wd-tabpanel hidden">
       <div class="card">
-        <div class="row">
+        <div class="row list-search">
           <select id="logBot">
             <option value="atb">ATB 转发日志</option>
             <option value="dsk">DSK 转发日志</option>
@@ -161,16 +244,16 @@
           <button onclick="loadLogs()">查看</button>
         </div>
         <!-- Task#174：运踪日志搜索（仅 tracing 显示） -->
-        <div class="row" id="tracingSearch" style="display:none; margin-top:8px">
+        <div class="row list-toolbar" id="tracingSearch" style="display:none; margin-top:8px">
           <input id="logCompany" placeholder="接收公司（模糊匹配）" style="width:190px" onkeydown="if(event.key==='Enter')tracingGo(1)">
           <input id="logTrain" placeholder="班列号（模糊匹配）" style="width:150px" onkeydown="if(event.key==='Enter')tracingGo(1)">
           <button onclick="tracingGo(1)">搜索</button>
           <button class="ghost" onclick="tracingReset()">清空筛选</button>
           <span id="tracingStat" class="muted"></span>
         </div>
-        <div id="logView"><p class="muted">选择日志类型后点「查看」。</p></div>
+        <div id="logView" class="list-table-region"><p class="muted">选择日志类型后点「查看」。</p></div>
         <!-- Task#174：分页控件（仅 tracing 显示） -->
-        <div class="row" id="tracingPager" style="display:none; margin-top:10px; align-items:center">
+        <div class="row list-pagination" id="tracingPager" style="display:none; margin-top:10px; align-items:center">
           <button onclick="tracingGo(Math.max(1, tracingState.page-1))">← 上一页</button>
           <span id="tracingPageInfo" class="muted" style="margin:0 10px"></span>
           <button onclick="tracingGo(tracingState.page+1)">下一页 →</button>
@@ -184,11 +267,11 @@
     </section>
 
     <!-- ============ 配置管理 ============ -->
-    <section id="tab-config" class="hidden">
+    <section id="tab-config" class="wd-tabpanel hidden">
 
-      <!-- 机器人统一开关（6 个） -->
+      <!-- 机器人统一开关（5 个） -->
       <div class="card">
-        <div class="row" style="justify-content:space-between">
+        <div class="row list-toolbar" style="justify-content:space-between">
           <h3 style="margin:0">🤖 机器人统一开关</h3>
           <button class="ghost" onclick="loadAllBots()">刷新全部</button>
         </div>
@@ -198,38 +281,38 @@
 
       <!-- 飞书配置表 -->
       <div class="card">
-        <div class="row">
+        <div class="row list-search">
           <select id="cfgTable">
             <option value="tracing_config">运踪配置表（按班列号）</option>
-            <option value="dsk_config">DSK / ATB 配置表（按箱号）</option>
+            <option value="dsk_config">DSK / ATB 配置表（按公司）</option>
           </select>
           <button class="ghost" onclick="loadCfg()">刷新</button>
           <button onclick="beginAddRow()">＋ 新增一行</button>
         </div>
         <p class="muted" style="margin:4px 0 10px">改动直接写入本地库（yxo.db）并即时生效，机器人下次运行自动读取（DSK/ATB 缓存会被自动清除）。收件人/抄送人多个邮箱用分号或逗号分隔。</p>
-        <div id="cfgView">加载中…</div>
+        <div id="cfgView" class="list-table-region">加载中…</div>
       </div>
     </section>
 
     <!-- ============ 价格维护 ============ -->
-    <section id="tab-price" class="hidden">
+    <section id="tab-price" class="wd-tabpanel hidden">
       <div class="card">
-        <div class="row">
+        <div class="row list-toolbar">
           <h3 style="margin:0">价格表</h3>
           <select id="prMonth"></select>
           <input id="prNewMonth" placeholder="新月份 2026-09" style="width:130px">
-          <button class="ghost" onclick="prAddMonth()">＋ 新建月份</button>
+          <button class="ghost" onclick="prAddMonth()">＋ 切换到新月份</button>
           <button class="ghost" onclick="loadPrice()">刷新</button>
         </div>
-        <div class="row" style="margin:6px 0 10px">
+        <div class="row list-search" style="margin:6px 0 10px">
           <span>当月 USD 汇率：</span>
           <input id="prRate" style="width:110px" placeholder="如 6.8035">
           <button onclick="prSaveRate()">保存汇率</button>
           <button class="ghost" onclick="prRecalc()" title="只覆盖由算价/重算写入的行，手填价格不动；单价为空的行顺带补算">↻ 重算该月价格</button>
           <span id="prInfo" class="muted"></span>
         </div>
-        <div id="prTable">加载中…</div>
-        <div class="row" style="margin-top:10px">
+        <div id="prTable" class="list-table-region">加载中…</div>
+        <div class="row list-toolbar" style="margin-top:10px">
           <input id="prPort" placeholder="口岸" style="width:90px">
           <input id="prDest" placeholder="目的站" style="width:200px">
           <input id="prSOC" placeholder="SOC价" style="width:90px">
@@ -237,7 +320,7 @@
           <select id="prCur" style="width:80px"><option>USD</option><option>RMB</option></select>
           <button onclick="prSaveEntry()">＋ 添加 / 覆盖</button>
         </div>
-        <div class="row" style="margin-top:10px">
+        <div class="row list-toolbar" style="margin-top:10px">
           <span>备份恢复：</span>
           <select id="prBackup" style="min-width:260px"></select>
           <button class="ghost" onclick="prLoadBackups()">刷新备份</button>
@@ -252,7 +335,7 @@
           <input type="file" id="prFile" accept=".xlsx" style="width:auto">
           <button onclick="prUpload()">上传并预览差异</button>
         </div>
-        <div id="prPreview"></div>
+        <div id="prPreview" class="list-table-region"></div>
       </div>
       <div class="card">
         <h3>价格表遗留未归位站点</h3>
@@ -261,14 +344,14 @@
     </section>
 
     <!-- ============ 选项维护 ============ -->
-    <section id="tab-options" class="hidden">
+    <section id="tab-options" class="wd-tabpanel hidden">
       <div class="card">
-        <div class="row">
+        <div class="row list-search">
           <select id="optField"></select>
           <button class="ghost" onclick="loadOptions()">刷新</button>
         </div>
-        <p class="muted" style="margin:4px 0 10px">修改后直接保存到本地库，网页与订舱助手的下拉选项会同时生效。</p>
-        <div id="optList" style="margin:10px 0"></div>
+        <p class="muted notice-line" style="margin:4px 0 10px">修改后直接保存到本地库，网页与订舱助手的下拉选项会同时生效。</p>
+        <div id="optList" class="list-table-region" style="margin:10px 0"></div>
         <div class="row" style="margin-top:12px">
           <input id="optNew" placeholder="输入新选项" style="width:260px">
           <button onclick="addOption()">＋ 添加</button>
@@ -278,41 +361,117 @@
     </section>
 
     <!-- ============ 回收站 ============ -->
-    <section id="tab-trash" class="hidden">
+    <section id="tab-trash" class="wd-tabpanel hidden">
       <div class="card">
-        <div class="row">
+        <div class="row list-toolbar">
           <h3 style="margin:0">已删除记录</h3>
           <button class="ghost" onclick="loadTrash()">刷新</button>
           <span id="trashCount" class="muted"></span>
         </div>
-        <p class="muted" style="margin:4px 0 10px">这里列出被删除的记录（软删除）。可单条「恢复」回到主表，或「彻底删除」清出数据库。也可勾选后批量操作。</p>
-        <div class="row" style="margin-bottom:10px">
+        <p class="muted notice-line" style="margin:4px 0 10px">这里列出被删除的记录（软删除）。可单条「恢复」回到主表，或「彻底删除」清出数据库。也可勾选后批量操作。</p>
+        <div class="row list-toolbar" style="margin-bottom:10px">
           <button class="ghost" onclick="restoreSelected()">恢复选中</button>
           <button class="danger" onclick="purgeSelected()">彻底删除选中</button>
         </div>
-        <div id="trashView" style="overflow:auto"><p class="muted">加载中…</p></div>
+        <div id="trashView" class="list-table-region"><p class="muted">加载中…</p></div>
       </div>
     </section>
 
     <!-- ============ 用户管理（仅 user:manage + 登录模式） ============ -->
-    <section id="tab-users" class="hidden">
+    <section id="tab-users" class="wd-tabpanel hidden">
       <div class="card">
-        <div class="row">
+        <div class="row list-toolbar">
           <h3 style="margin:0">用户列表</h3>
           <button class="ghost" onclick="loadUsers()">刷新</button>
           <span id="usersInfo" class="muted"></span>
         </div>
         <p class="muted" style="margin:4px 0 10px">重置密码 / 停用会立即使该用户所有在线会话失效。明文密码只在随机生成时显示一次。</p>
-        <div id="usersView">加载中…</div>
+        <div id="usersView" class="list-table-region">加载中…</div>
       </div>
     </section>
+    <!-- ============ 邮件待处理（第 8 页签，仅 mailbot:manage） ============ -->
+    <section id="tab-mailbot" class="wd-tabpanel hidden">
+      <div class="metric-strip">
+        <div class="metric-card"><div class="metric-label">待处理队列</div><div class="metric-value"><span id="mbPending">–</span> <small>条</small></div><div class="metric-note">错误队列 + 人工处理</div></div>
+        <div class="metric-card"><div class="metric-label">未发出池</div><div class="metric-value"><span id="mbPool">–</span> <small>条</small></div><div class="metric-note">每 5 分钟自动重判</div></div>
+        <div class="metric-card"><div class="metric-label">今日已转发</div><div class="metric-value"><span id="mbForwarded">–</span> <small>封</small></div><div class="metric-note">按本地日期统计</div></div>
+        <div class="metric-card"><div class="metric-label">今日未分类</div><div class="metric-value"><span id="mbUnclassified">–</span> <small>封</small></div><div class="metric-note">下游个人邮箱回复</div></div>
+      </div>
+      <div class="card">
+        <div class="row list-toolbar">
+          <h3 style="margin:0">邮件待处理</h3>
+          <button class="ghost" onclick="loadMailbot()">刷新</button>
+          <label class="list-checkbox" title="只看当前用户负责的公司（公司→负责人映射取 bot_config，不用邮箱后缀猜）">
+            <input type="checkbox" id="mbMine" aria-label="只看待我处理">
+            <span class="checkbox-visual"></span>
+          </label>
+          <span id="mbInfo" class="muted"></span>
+        </div>
+        <div class="tabs content-tabs" role="tablist">
+          <div class="tab content-tab active" data-mailtab="errors" onclick="mbSwitch('errors')">待处理队列 <span id="mbErrorsCount" class="tab-count">0</span></div>
+          <div class="tab content-tab" data-mailtab="pool" onclick="mbSwitch('pool')">未发出池 <span id="mbPoolCount" class="tab-count">0</span></div>
+          <div class="tab content-tab" data-mailtab="manual" onclick="mbSwitch('manual')">下游回复人工队列 <span id="mbManualCount" class="tab-count">0</span></div>
+        </div>
+
+        <div id="mbPanel-errors">
+          <div class="notice-line">错误队列不会自动重判；「重试」走与 /internal/forward 同一份处置逻辑，「标记已处理」只改状态、绝不删除 sent 记录。</div>
+          <div class="row list-toolbar">
+            <button class="ghost" onclick="mbBatch('errors')">批量标记已处理</button>
+            <span class="muted">勾选后可批量；重复提交自动跳过。</span>
+          </div>
+          <div class="list-table-region"><table>
+            <thead><tr><th><input type="checkbox" id="mbAllErrors" aria-label="全选待处理队列"></th><th>时间</th><th>阶段</th><th>主题</th><th>发件人</th><th>负责人</th><th>尝试</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="mbErrorsRows"><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
+          </table></div>
+        </div>
+
+        <div id="mbPanel-pool" class="hidden">
+          <div class="notice-line">这里的邮件是「已认领但尚未发出」，系统每 5 分钟自动重判一次。「认定不必发」会写明原因并保留记录；删除需要输入 message_id 前 8 位二次确认。</div>
+          <div class="row list-toolbar">
+            <button class="ghost" onclick="loadMailbot()">刷新</button>
+            <span class="muted">已发出的记录不会出现在池里，接口层也拒绝重发与删除。</span>
+          </div>
+          <div class="list-table-region"><table>
+            <thead><tr><th><input type="checkbox" id="mbAllPool" aria-label="全选未发出池"></th><th>message_id</th><th>主题</th><th>发件人</th><th>负责人</th><th>重试</th><th>入池标记</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="mbPoolRows"><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
+          </table></div>
+        </div>
+
+        <div id="mbPanel-manual" class="hidden">
+          <div class="notice-line">下游客户用个人邮箱回复草单时进入这里：系统认不出类型，不自动重判、不自动放行，必须人工确认后再处理。</div>
+          <div class="row list-toolbar">
+            <button class="ghost" onclick="mbBatch('manual')">批量标记已处理</button>
+            <span class="muted">逐条留痕，重复提交自动跳过。</span>
+          </div>
+          <div class="list-table-region"><table>
+            <thead><tr><th><input type="checkbox" id="mbAllManual" aria-label="全选人工队列"></th><th>到达时间</th><th>主题</th><th>发件人</th><th>负责人</th><th>代码</th><th>箱号</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="mbManualRows"><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+          </div>
+        </article>
+      </div>
+    </div>
   </main>
+</div>
+<div class="toast-region" aria-live="polite"></div>
+<!-- 正文摘要抽屉（§8）：点主题打开，Escape 可关 -->
+<div id="mbDrawer" class="list-drawer hidden" role="dialog" aria-label="正文摘要">
+  <div class="list-overlay-header"><h2 id="mbDrawerTitle">正文摘要</h2><button type="button" class="list-close" onclick="mbCloseDrawer()" aria-label="关闭">×</button></div>
+  <div class="list-overlay-body" id="mbDrawerBody"></div>
+  <div class="list-overlay-footer"><span class="muted">按 Esc 关闭</span></div>
 </div>
 
 <!-- 重置密码弹层 -->
-<div id="resetModal" class="modal-mask hidden">
-  <div class="modal-card">
-    <h3>重置密码 · <span id="resetUser"></span></h3>
+<div id="resetModal" class="list-scrim hidden">
+  <div class="list-modal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <div class="list-overlay-header">
+      <h2 id="resetTitle">重置密码 · <span id="resetUser"></span></h2>
+      <button type="button" class="list-close" onclick="closeResetPw()" aria-label="关闭">×</button>
+    </div>
+    <div class="list-overlay-body">
     <p class="muted" style="margin:4px 0 0">该用户所有在线会话会立即失效。</p>
     <div id="resetInputArea">
       <label>新密码</label>
@@ -342,6 +501,8 @@
         <button onclick="resetDone()">完成</button>
       </div>
     </div>
+    </div>
+    <div class="list-overlay-footer"><span class="muted">重置后请通过安全渠道告知对方。</span></div>
   </div>
 </div>
 
@@ -378,6 +539,15 @@ function enterAdmin(u, perms) {
   const canManageUsers = has("user:manage") && AUTH_MODE === "auth";
   if (usersTab) usersTab.classList.toggle("hidden", !canManageUsers);
   if (usersPanel && !canManageUsers) usersPanel.classList.add("hidden");
+  // 邮件待处理第 8 页签：仅 mailbot:manage（影子期不显示）
+  const mailTab = document.querySelector('.tab[data-tab="mailbot"]');
+  const mailPanel = document.getElementById("tab-mailbot");
+  const canManageMail = has("mailbot:manage") && AUTH_MODE === "auth";
+  if (mailTab) mailTab.classList.toggle("hidden", !canManageMail);
+  if (mailPanel && !canManageMail) mailPanel.classList.add("hidden");
+  if (canManageMail && location.hash === "#mailbot") {
+    setTimeout(() => { const t = document.querySelector('.tab[data-tab="mailbot"]'); if (t) t.click(); }, 0);
+  }
   const IS_FULL = has("config:manage");  // admin/manager：管理页全开
   if (IS_FULL) {
     loadStatus();
@@ -478,10 +648,14 @@ function api(path, opts) {
 function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
 
 // ---------- 标签页 ----------
-  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab[data-tab]").forEach(x => x.classList.remove("active"));
     t.classList.add("active");
-    ["status","logs","config","price","options","trash","users"].forEach(k => document.getElementById("tab-"+k).classList.toggle("hidden", k !== t.dataset.tab));
+    ["status","logs","config","price","options","trash","users","mailbot"].forEach(k => document.getElementById("tab-"+k).classList.toggle("hidden", k !== t.dataset.tab));
+    if (t.dataset.tab === "logs") {
+      const lb = document.getElementById("logBot");
+      if (lb.value === "atb" || lb.value === "dsk") lb.dispatchEvent(new Event("change"));
+    }
     if (t.dataset.tab === "config") {
       if (!window._cfgLoaded) { loadCfg(); window._cfgLoaded = true; }
       if (!window._botLoaded) { loadAllBots(); window._botLoaded = true; }
@@ -490,6 +664,7 @@ function esc(s) { const d = document.createElement("div"); d.textContent = s == 
     if (t.dataset.tab === "options" && !window._optLoaded) { loadOptions(); window._optLoaded = true; }
     if (t.dataset.tab === "trash" && !window._trashLoaded) { loadTrash(); window._trashLoaded = true; }
     if (t.dataset.tab === "users" && !window._usersLoaded) { loadUsers(); window._usersLoaded = true; }
+    if (t.dataset.tab === "mailbot" && !window._mailLoaded) { loadMailbot(); window._mailLoaded = true; }
   }));
 
 // ---------- 服务状态 ----------
@@ -511,6 +686,7 @@ function loadStatus() {
 function viewErr(f) {
   document.querySelector('.tab[data-tab="logs"]').click();
   document.getElementById("logBot").value = "errors";
+  document.getElementById("logDate").classList.add("hidden");
   document.getElementById("tracingSearch").style.display = "none";
   document.getElementById("tracingPager").style.display = "none";
   api("api/admin/logs?bot=errors&file=" + encodeURIComponent(f)).then(j => {
@@ -658,7 +834,7 @@ function delRow(i) {
 }
 
 // ---------- 草单转发机器人配置 ----------
-// ---------- 机器人统一开关（6 个，统一走 /api/admin/bot_config/<name>） ----------
+// ---------- 机器人统一开关（5 个，统一走 /api/admin/bot_config/<name>） ----------
 const BOT_LIST = [
   ["draft_forward", "草单转发机器人", "关闭 = TEST（只投验证邮箱，不真转发）"],
   ["waybill",       "运单号机器人",   "关闭 = TEST（只投验证邮箱，不真转发）"],
@@ -734,7 +910,7 @@ function saveBot(name) {
 let PR = { month: "", months: [], entries: [] };
 function loadPrice(month) {
   const url = "api/admin/price" + (month ? "?month=" + encodeURIComponent(month) : (PR.month ? "?month=" + encodeURIComponent(PR.month) : ""));
-  api(url).then(j => {
+  return api(url).then(j => {
     if (!j.ok) return alert(j.msg || "加载失败");
     PR = { month: j.month, months: j.months, entries: j.entries };
     const sel = document.getElementById("prMonth");
@@ -762,7 +938,9 @@ document.getElementById("prMonth").addEventListener("change", e => loadPrice(e.t
 function prAddMonth() {
   const m = document.getElementById("prNewMonth").value.trim();
   if (!/^\d{4}-\d{2}$/.test(m)) return alert("月份格式应为 YYYY-MM，如 2026-09");
-  loadPrice(m);
+  loadPrice(m).then(() => {
+    document.getElementById("prInfo").textContent = "该月暂无价格/汇率，保存汇率或添加价格后生效（未保存不生效）";
+  });
 }
 function prSaveRate() {
   const rate = document.getElementById("prRate").value.trim();
@@ -1203,6 +1381,150 @@ document.querySelectorAll(".pw-eye").forEach((btn) => {
     try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch (err) {}
   });
 });
+// ---------- 邮件待处理（§8）：三队列 + 逐条/批量处置 + 正文摘要抽屉 ----------
+let MB = {errors: [], pool: [], manual: [], info: {}};
+function mbEsc(s){ const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+function mbArg(s){ return mbEsc(s).replace(/'/g, "&#39;"); }
+function mbNow(){ return new Date().toLocaleString("zh-CN", { hour12: false }); }
+function mbChecked(kind){
+  return [...document.querySelectorAll("#mb" + kind[0].toUpperCase() + kind.slice(1) + "Rows input[type=checkbox]:checked")]
+    .map(x => x.value);
+}
+function mbSwitch(kind){
+  ["errors","pool","manual"].forEach(k => {
+    const p = document.getElementById("mbPanel-" + k); if (p) p.classList.toggle("hidden", k !== kind);
+    const t = document.querySelector('.tab[data-mailtab="' + k + '"]'); if (t) t.classList.toggle("active", k === kind);
+  });
+}
+function mbPost(action, extra){
+  return fetch("api/mailbot/action", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ action: action }, extra || {}))
+  }).then(r => r.json().then(j => ({ status: r.status, body: j })));
+}
+function mbDone(msg){
+  document.getElementById("mbInfo").textContent = msg + " · " + mbNow();
+  loadMailbot();
+}
+function mbAct(action, a, b, c){
+  let extra = {};
+  if (action === "retry_pool") extra = { message_id: a, row_key: b };
+  else if (action === "close_pool") {
+    const reason = prompt("认定不必发：请填写原因（会写进审计）");
+    if (reason === null || !reason.trim()) return;
+    extra = { message_id: a, row_key: b, reason: reason.trim() };
+  } else if (action === "delete_pool") {
+    const prefix = prompt("删除未发出池记录：请输入 message_id 前 8 位确认（已发出记录不可删）");
+    if (prefix === null) return;
+    extra = { message_id: a, row_key: b, confirm_prefix: prefix.trim() };
+  } else { extra = { id: Number(a) }; }
+  if (!confirm("确认执行「" + action + "」？")) return;
+  mbPost(action, extra).then(({ status, body }) => {
+    if (status >= 400 || !body.ok) alert("操作失败：" + (body.msg || status));
+    else mbDone(body.msg || "已处理");
+  }).catch(e => alert("操作失败(网络)：" + e.message));
+}
+function mbBatch(kind){
+  const ids = mbChecked(kind);
+  if (!ids.length) { alert("请先勾选要处理的记录"); return; }
+  if (!confirm("批量标记已处理 " + ids.length + " 条？重复项会自动跳过。")) return;
+  const action = kind === "manual" ? "resolve_manual" : "resolve_error";
+  let done = 0, skipped = 0, failed = 0;
+  const step = (i) => {
+    if (i >= ids.length) { mbDone("批量完成 " + done + " 条，跳过 " + skipped + " 条，失败 " + failed + " 条"); return; }
+    mbPost(action, { id: Number(ids[i]) }).then(({ status, body }) => {
+      if (body.skipped) skipped++; else if (status < 400 && body.ok) done++; else failed++;
+      step(i + 1);
+    }).catch(() => { failed++; step(i + 1); });
+  };
+  step(0);
+}
+function mbOpenDrawer(item){
+  const d = document.getElementById("mbDrawer"); if (!d) return;
+  document.getElementById("mbDrawerTitle").textContent = item.subject || "正文摘要";
+  const lines = (item.body_excerpt || "（无正文摘要）").split("\n");
+  document.getElementById("mbDrawerBody").innerHTML =
+    '<div class="drawer-meta"><dt>主题</dt><dd>' + mbEsc(item.subject) + '</dd>' +
+    '<dt>发件人</dt><dd>' + mbEsc(item.sender) + '</dd>' +
+    '<dt>时间</dt><dd>' + mbEsc(item.created_at || item.arrived_at || item.last_try_at || "-") + '</dd>' +
+    '<dt>负责人</dt><dd>' + mbEsc(item.owner || "-") + '</dd></div>' +
+    '<div class="drawer-section-title">正文前 ' + lines.length + ' 行</div>' +
+    '<div class="mail-body-preview">' + mbEsc(lines.join("\n")) + '</div>' +
+    '<div class="drawer-section-title">附件</div>' +
+    (item.attachments && item.attachments.length
+      ? '<ul class="attach-list">' + item.attachments.map(a => '<li>' + mbEsc(a) + '</li>').join("") + '</ul>'
+      : '<p class="muted">无附件</p>');
+  d.classList.remove("hidden");
+}
+function mbCloseDrawer(){ const d = document.getElementById("mbDrawer"); if (d) d.classList.add("hidden"); }
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    const d = document.getElementById("mbDrawer");
+    if (d && !d.classList.contains("hidden")) mbCloseDrawer();
+  }
+});
+function mbVisible(list){
+  const mine = document.getElementById("mbMine").checked;
+  return mine ? list.filter(x => x.owner === USER) : list;
+}
+function mbCell(id, value, item){ return '<input type="checkbox" value="' + mbArg(id) + '" data-rec="' + mbArg(value) + '" aria-label="选择 ' + mbArg(item) + '">'; }
+function mbSubject(x){ return '<button class="list-link" onclick="mbOpenDrawer(' + JSON.stringify(x).replace(/"/g, "&quot;") + ')">' + mbEsc(x.subject || x.message_id || "（无主题）") + '</button>'; }
+function renderMailbot(){
+  const errors = mbVisible(MB.errors), pool = mbVisible(MB.pool), manual = mbVisible(MB.manual);
+  document.getElementById("mbErrorsCount").textContent = errors.length;
+  document.getElementById("mbPoolCount").textContent = pool.length;
+  document.getElementById("mbManualCount").textContent = manual.length;
+  document.getElementById("mbErrorsRows").innerHTML = errors.length ? errors.map(x =>
+    '<tr><td>' + mbCell(x.id, x.id, x.id) + '</td><td>' + mbEsc(x.created_at) + '</td><td>' + mbEsc(x.stage) + '</td><td>' + mbSubject(x) +
+    '</td><td>' + mbEsc(x.sender) + '</td><td>' + mbEsc(x.owner || "-") + '</td><td>' + mbEsc(x.attempt_count) + '</td><td>' + mbEsc(x.status) +
+    '</td><td><button class="list-link" onclick="mbAct(\'retry_error\',\'' + mbArg(x.id) + '\')">重试</button> ' +
+    '<button class="list-link" onclick="mbAct(\'resolve_error\',\'' + mbArg(x.id) + '\')">标记已处理</button></td></tr>').join("")
+    : '<tr><td colspan="9" class="muted">没有符合条件的记录</td></tr>';
+  document.getElementById("mbPoolRows").innerHTML = pool.length ? pool.map(x =>
+    '<tr><td>' + mbCell(x.key || x.message_id, x.key, x.message_id) + '</td><td>' + mbEsc(x.message_id) + '</td><td>' + mbSubject(x) +
+    '</td><td>' + mbEsc(x.sender || "-") + '</td><td>' + mbEsc(x.owner || "-") + '</td><td>' + mbEsc(x.retry_count) + '</td><td>' + mbEsc(x.source || "-") +
+    '</td><td>' + mbEsc(x.status) + '</td><td><button class="list-link" onclick="mbAct(\'retry_pool\',\'' + mbArg(x.message_id) + '\',\'' + mbArg(x.row_key) + '\')">立刻重判</button> ' +
+    '<button class="list-link" onclick="mbAct(\'close_pool\',\'' + mbArg(x.message_id) + '\',\'' + mbArg(x.row_key) + '\')">认定不必发</button> ' +
+    '<button class="list-link danger" onclick="mbAct(\'delete_pool\',\'' + mbArg(x.message_id) + '\',\'' + mbArg(x.row_key) + '\')"' +
+    (x.is_sent ? " disabled" : "") + '>删除</button></td></tr>').join("")
+    : '<tr><td colspan="9" class="muted">没有符合条件的记录</td></tr>';
+  document.getElementById("mbManualRows").innerHTML = manual.length ? manual.map(x =>
+    '<tr><td>' + mbCell(x.id, x.id, x.id) + '</td><td>' + mbEsc(x.arrived_at) + '</td><td>' + mbSubject(x) +
+    '</td><td>' + mbEsc(x.sender) + '</td><td>' + mbEsc(x.owner || "-") + '</td><td>' + mbEsc(x.code || "-") + '</td><td>' + mbEsc(x.box || "-") +
+    '</td><td>' + mbEsc(x.status) + '</td><td><button class="list-link" onclick="mbAct(\'resolve_manual\',\'' + mbArg(x.id) + '\')">标记已处理</button></td></tr>').join("")
+    : '<tr><td colspan="9" class="muted">没有符合条件的记录</td></tr>';
+  document.getElementById("mbInfo").textContent = "共 " + (errors.length + pool.length + manual.length) + " 条 · " + mbNow();
+}
+function loadMailbot(){
+  const p = fetch("api/mailbot/pool").then(r => r.json());
+  const e = fetch("api/mailbot/errors").then(r => r.json());
+  const m = fetch("api/mailbot/manual").then(r => r.json());
+  Promise.all([p, e, m]).then(([pool, errors, manual]) => {
+    if ([pool, errors, manual].some(x => x.status === 502) || [pool, errors, manual].some(x => !x.ok)) {
+      document.getElementById("mbInfo").textContent = pool.msg || errors.msg || manual.msg || "机器人服务未运行";
+      return;
+    }
+    MB = {pool: pool.items || [], errors: errors.items || [], manual: manual.items || [], info: {}};
+    const today = new Date().toISOString().slice(0, 10);
+    MB.info.todayUnclassified = (manual.items || []).filter(x => String(x.arrived_at || "").startsWith(today)).length;
+    document.getElementById("mbPending").textContent = errors.total || 0;
+    document.getElementById("mbPool").textContent = pool.total || 0;
+    document.getElementById("mbForwarded").textContent = pool.today_forwarded || 0;
+    document.getElementById("mbUnclassified").textContent = MB.info.todayUnclassified;
+    renderMailbot();
+  }).catch(() => { document.getElementById("mbInfo").textContent = "加载失败(网络)"; });
+}
+["mbMine","mbAllErrors","mbAllPool","mbAllManual"].forEach(id => {
+  const elx = document.getElementById(id);
+  if (!elx) return;
+  elx.addEventListener("change", () => {
+    if (id !== "mbMine") {
+      const map = {mbAllErrors:"mbErrorsRows", mbAllPool:"mbPoolRows", mbAllManual:"mbManualRows"};
+      document.querySelectorAll("#" + map[id] + " input[type=checkbox]").forEach(c => { c.checked = elx.checked; });
+    } else renderMailbot();
+  });
+});
+
 </script>
 </body>
 </html>

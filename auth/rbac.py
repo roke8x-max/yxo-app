@@ -40,6 +40,7 @@ PERMISSIONS = {
     "train:manage": "班列状态维护",
     "admin:view": "管理页查看",
     "user:manage": "用户管理",
+    "mailbot:manage": "邮件待处理队列管理",
 }
 
 ROLES = {
@@ -57,7 +58,7 @@ ROLE_PERMS = {
               "options:manage", "trash:purge",
               "manifest:import", "manifest:apply", "tuoshu:generate",
               "price:manage", "price:apply", "train:manage", "config:manage",
-              "admin:view", "user:manage"],
+              "admin:view", "user:manage", "mailbot:manage"],
     "hanwenhao": ["record:read", "record:write", "record:export",
                   "manifest:import", "tuoshu:generate",
                   "price:manage", "train:manage"],
@@ -160,6 +161,13 @@ ROUTE_PERMISSIONS = {
     ("GET",  "/api/admin/users"):                 "user:manage",
     ("POST", "/api/admin/users/reset_password"):  "user:manage",
     ("POST", "/api/admin/users/set_disabled"):    "user:manage",
+    # 任务31 / §6-§9：邮件待处理代理 + 工作台（新路由必须登记）
+    ("GET", "/api/mailbot/pool"):      "mailbot:manage",
+    ("GET", "/api/mailbot/errors"):    "mailbot:manage",
+    ("GET", "/api/mailbot/manual"):    "mailbot:manage",
+    ("POST", "/api/mailbot/action"):   "mailbot:manage",
+    ("GET", "/dashboard"):             "record:read",
+    ("GET", "/api/dashboard/summary"): "record:read",
 }
 
 # spec §6.1：模块加载时预构建，供「未登记 → 403」判定

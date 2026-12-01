@@ -21,6 +21,7 @@ import shutil
 import importlib.util
 import urllib.request
 import urllib.parse
+import urllib.error
 from datetime import datetime, timedelta
 import sqlite3
 import re
@@ -1249,3 +1250,151 @@ def api_price_recalc():
                     "filled": filled, "failed": failed, "total": total,
                     "priced": updated + filled, "cancelled_skipped": cancelled_skipped,
                     "deleted_skipped": deleted_skipped})
+
+# ====================== 任务31 / §6：邮件待处理代理 + 工作台汇总 ======================
+# 技术路线 B：主站不 import mailbots_next，只用 urllib POST 到本机 8765 内部接口。
+MAILBOT_INTERNAL_BASE = "http://127.0.0.1:%s" % os.environ.get("INBOUND_PORT", "8765")
+MAILBOT_FORWARD_SECRET = os.environ.get("INBOUND_SHARED_SECRET", "")
+
+
+def _mailbot_post(internal_path, payload):
+    """POST → (dict, http_status)。后端不可达时明确 502，绝不静默成功。"""
+    req = urllib.request.Request(
+        MAILBOT_INTERNAL_BASE + internal_path,
+        data=json.dumps(payload or {}, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json; charset=utf-8",
+                 "X-Forward-Secret": MAILBOT_FORWARD_SECRET},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=6) as r:
+            raw = r.read().decode("utf-8", errors="replace")
+            try:
+                return json.loads(raw), r.status
+            except Exception:
+                return {"ok": True, "msg": raw}, r.status
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        try:
+            body = json.loads(raw)
+        except Exception:
+            body = {"ok": False, "msg": raw or str(e)}
+        body.setdefault("ok", False)
+        return body, e.code
+    except Exception:
+        return {"ok": False, "msg": "机器人服务未运行"}, 502
+
+
+def _forward_log_today():
+    """今日已转发：只读 forward_log.db，不 import mailbots/ 旧系统。"""
+    path = os.path.join(config.BASE, "mailbots", "data", "forward_log.db")
+    if not os.path.isfile(path):
+        return 0
+    try:
+        conn = sqlite3.connect("file:" + path.replace("\\", "/") + "?mode=ro", uri=True)
+        try:
+            day = datetime.now().strftime("%Y-%m-%d")
+            row = conn.execute("SELECT COUNT(*) FROM forward_log WHERE day=?", (day,)).fetchone()
+            return int(row[0] or 0)
+        finally:
+            conn.close()
+    except Exception:
+        return 0
+
+
+def _mail_overview():
+    pool, pcode = _mailbot_post("/internal/pool/list", {})
+    errors, ecode = _mailbot_post("/internal/errors/list", {})
+    manual, mcode = _mailbot_post("/internal/manual/list", {"status": "pending"})
+    if 502 in (pcode, ecode, mcode):
+        return {"ok": False, "msg": "机器人服务未运行"}
+    today = datetime.now().strftime("%Y-%m-%d")
+    unclassified = sum(1 for it in manual.get("items", [])
+                       if str(it.get("arrived_at") or "").startswith(today))
+    return {"ok": True,
+            "pool": pool, "errors": errors, "manual": manual,
+            "today_forwarded": _forward_log_today(),
+            "today_unclassified": unclassified}
+
+
+@admin_bp.route("/api/mailbot/pool")
+def api_mailbot_pool():
+    body, status = _mailbot_post("/internal/pool/list", {})
+    body["today_forwarded"] = _forward_log_today() if status == 200 else 0
+    return jsonify(body), status
+
+
+@admin_bp.route("/api/mailbot/errors")
+def api_mailbot_errors():
+    body, status = _mailbot_post("/internal/errors/list", {})
+    return jsonify(body), status
+
+
+@admin_bp.route("/api/mailbot/manual")
+def api_mailbot_manual():
+    status_req = request.args.get("status", "pending")
+    body, status = _mailbot_post("/internal/manual/list", {"status": status_req})
+    return jsonify(body), status
+
+
+@admin_bp.route("/api/mailbot/action", methods=["POST"])
+def api_mailbot_action():
+    body = request.get_json(silent=True) or {}
+    action = str(body.get("action") or "")
+    who = getattr(g.identity, "username", "") or "unknown"
+    item = {"who": who}
+    if action == "retry_pool":
+        internal = "/internal/pool/retry"
+        item.update(message_id=str(body.get("message_id") or ""),
+                    row_key=str(body.get("row_key") or ""))
+    elif action == "close_pool":
+        internal = "/internal/pool/close"
+        item.update(message_id=str(body.get("message_id") or ""),
+                    row_key=str(body.get("row_key") or ""),
+                    reason=str(body.get("reason") or ""))
+    elif action == "delete_pool":
+        internal = "/internal/pool/close"
+        item.update(message_id=str(body.get("message_id") or ""),
+                    row_key=str(body.get("row_key") or ""),
+                    mode="delete", confirm_prefix=str(body.get("confirm_prefix") or ""))
+    elif action in ("retry_error", "resolve_error"):
+        internal = "/internal/errors/retry" if action == "retry_error" else "/internal/errors/resolve"
+        try:
+            item["id"] = int(body.get("id"))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "msg": "缺少有效 id"}), 400
+    elif action == "resolve_manual":
+        internal = "/internal/manual/resolve"
+        try:
+            item["id"] = int(body.get("id"))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "msg": "缺少有效 id"}), 400
+    else:
+        return jsonify({"ok": False, "msg": "未知操作"}), 400
+    resp, status = _mailbot_post(internal, item)
+    from auth import audit as _audit
+    _audit.log_event("邮件待处理:" + action, who,
+                     target=str(item.get("message_id") or item.get("id") or ""),
+                     detail=str(resp.get("msg") or "")[:120])
+    return jsonify(resp), status
+
+
+@admin_bp.route("/api/dashboard/summary")
+def api_dashboard_summary():
+    overview = _mail_overview()
+    if not overview.get("ok"):
+        return jsonify(overview), 502
+    # 未发运班列：复用主站既有 train_summary（含 scope 过滤与人工状态优先级），不另写口径。
+    from app import api_train_summary as _train_summary
+    trains = json.loads(_train_summary().get_data(as_text=True))
+    unshipped = sum(1 for t in trains if t.get("status") == "未发运")
+    return jsonify({"ok": True,
+                    "pending": overview["errors"].get("total", 0),
+                    "pool": overview["pool"].get("total", 0),
+                    "manual": overview["manual"].get("total", 0),
+                    "unshipped_trains": unshipped,
+                    "today_forwarded": overview["today_forwarded"],
+                    "today_unclassified": overview["today_unclassified"],
+                    "pool_items": overview["pool"].get("items", []),
+                    "error_items": overview["errors"].get("items", []),
+                    "manual_items": overview["manual"].get("items", [])})
+

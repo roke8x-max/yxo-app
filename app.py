@@ -1293,6 +1293,16 @@ def api_tuoshu_generate():
 
     if not groups:
         return jsonify({"ok": False, "msg": "所选条件下没有可生成的班列"}), 400
+    # 增补A/A2：服务端兜底校验。前端 E15 解析失败或被绕过时，禁止生成「未知目的站」托书。
+    unresolved = []
+    for grp in groups:
+        st = grp.get("station_cn") or ""
+        dest = (grp.get("dest_options") or {}).get(st) or ""
+        if not str(dest) or str(dest).startswith("未知目的站"):
+            unresolved.append(st or "(空)")
+    if unresolved:
+        return jsonify({"ok": False,
+                        "msg": "目的站未配置英文映射，无法生成托书：" + "、".join(sorted(set(unresolved)))}), 400
     if not os.path.exists(tpl_path):
         return jsonify({"ok": False, "msg": "模板文件不存在: " + tpl_path}), 500
 
@@ -1433,6 +1443,17 @@ def _check_manifest_apply():
 
 def _manifest_forbid():
     return jsonify({"ok": False, "msg": "无权限：舱单导入仅限 %s 使用" % config.MANIFEST_ADMIN}), 403
+
+
+@app.route("/dashboard")
+def dashboard_page():
+    """工作台页（§9）：Web D 壳层，与 admin 同 Token。"""
+    from flask import make_response
+    resp = make_response(render_template("dashboard.html"))
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
 
 
 @app.route("/manifest")

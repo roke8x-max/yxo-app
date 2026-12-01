@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<title>工作台 · 渝新欧订舱</title>
+<link rel="stylesheet" href="static/webd.css">
+<style>
+/* Web D 视觉适配层：颜色 / 圆角 / 字体 / 组件样式一律取 static/webd.css。
+   本段只做旧类名 -> Web D Token 的映射与业务特有布局，不定义第二套配色。 */
+/* ===== Web D 视觉适配层 =====
+ * 变量与组件样式一律取自 static/webd.css（原样复制自 prototype/webd.tokens.css）。
+ * 本段只把旧类名 / 旧变量名映射到 Web D Token，不定义第二套配色、圆角或字体。
+ */
+:root{
+  --bg:var(--ds-canvas); --surface:var(--ds-surface); --border:var(--ds-border); --border-light:var(--ds-divider);
+  --text:var(--ds-text); --text-secondary:var(--ds-text-secondary); --title:var(--ds-text-strong);
+  --primary:var(--ds-primary); --primary-hover:var(--ds-primary-hover); --primary-soft:var(--ds-primary-soft);
+  --danger:var(--ds-danger); --warn:var(--ds-warning);
+  /* 浅色底沿用 Web D 语义色的 8% 混合；旧浏览器回落到下方静态值 */
+  --danger-soft:#FEF3F4; --warn-soft:#FFF8E8;
+  --danger-soft:color-mix(in srgb, var(--ds-danger) 8%, var(--ds-surface));
+  --warn-soft:color-mix(in srgb, var(--ds-warning) 8%, var(--ds-surface));
+  --radius-sm:var(--ds-control-radius); --radius-md:var(--ds-radius);
+  --shadow-sm:var(--ds-shadow-floating); --shadow:var(--ds-shadow-floating); --shadow-lg:var(--ds-shadow-overlay);
+  --transition:all .15s ease;
+}
+.hidden{display:none!important}
+body{margin:0;background:var(--ds-canvas);color:var(--ds-text);font-size:14px}
+.muted{color:var(--ds-text-secondary);font-size:12px}
+.ok{color:var(--ds-success);font-weight:600}
+.bad{color:var(--ds-danger);font-weight:600}
+.tr-disabled{opacity:.55}
+code{background:var(--ds-sunken);color:var(--ds-text);padding:1px 5px;border-radius:var(--ds-control-radius);font-size:12px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-primary-soft);color:var(--ds-primary-text);font-size:12px;font-weight:500}
+
+/* 壳层：尺寸 / 配色全部取自 webd.css，这里只补业务节点布局 */
+.topbar .who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ds-text-secondary);font-size:12px}
+.topbar a{color:var(--ds-primary-text);font-size:13px;text-decoration:none}
+.topbar a:hover{text-decoration:underline}
+.system-tab{display:flex;align-items:center}
+.page-panel-body{display:flex;flex-direction:column;gap:14px;padding:16px}
+.wd-tabpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.page-panel{overflow:visible}
+.sider a.menu-leaf{text-decoration:none}
+.sider a.menu-leaf[aria-current="page"]{background:var(--ds-primary-soft);color:var(--ds-primary-text);font-weight:500;box-shadow:inset 3px 0 0 var(--ds-primary)}
+
+/* 卡片 / 分区 */
+.card{min-width:0;padding:16px;margin:0;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);box-shadow:none}
+.card h3{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text-strong);font-size:14px;font-weight:600}
+.card h3 button{vertical-align:middle}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+
+/* 按钮：与 .list-button 同一套外观 */
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:var(--transition)}
+button:hover,.btn:hover{border-color:var(--ds-control-border-hover);background:var(--ds-sunken);color:var(--ds-text)}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.list-button.primary,.btn-primary{border-color:var(--ds-primary-action);background:var(--ds-primary-action);color:var(--ds-surface)}
+.list-button.primary:hover,.btn-primary:hover{background:var(--ds-primary-hover);border-color:var(--ds-primary-hover);color:var(--ds-surface)}
+button.ghost{color:var(--ds-primary-text)}
+button.ghost:hover{background:var(--ds-primary-soft);border-color:var(--ds-primary);color:var(--ds-primary-text)}
+button.danger,.btn-danger{border-color:var(--ds-danger);background:var(--ds-danger);color:var(--ds-surface)}
+button.danger:hover,.btn-danger:hover{filter:brightness(.92);color:var(--ds-surface)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}
+
+/* 表单控件 */
+input,select,textarea{min-width:0;height:32px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ds-control-border-focus);box-shadow:0 0 0 2px var(--ds-focus-ring)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]){width:100%}
+input[type=checkbox],input[type=radio]{width:auto;height:auto;accent-color:var(--ds-primary)}
+input[type=file]{width:auto;height:auto;padding:6px 10px}
+select{width:auto;max-width:100%}
+textarea{height:auto;padding:8px 10px;resize:vertical}
+
+/* 表格：仅表格容器局部横向滚动，页面本身不出现横向滚动 */
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--ds-surface);font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text);text-align:left;white-space:nowrap}
+th{height:40px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-weight:500}
+tbody tr:hover td{background:var(--ds-surface-subtle)}
+.list-table-region{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--ds-divider);border-radius:var(--ds-control-radius)}
+.list-table-region table{min-width:100%}
+.list-table-region td,.list-table-region th{white-space:nowrap}
+
+/* 内容 Tabs */
+.tabs.content-tabs{display:flex;align-items:stretch;gap:4px;min-height:44px;padding:0 8px;margin:0 0 14px;border-bottom:1px solid var(--ds-divider);background:var(--ds-surface);overflow-x:auto;flex-wrap:nowrap}
+.tab.content-tab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:0;background:transparent;color:var(--ds-text-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;transition:none}
+.tab.content-tab:hover{color:var(--ds-text);background:var(--ds-surface-subtle)}
+.tab.content-tab.active{color:var(--ds-text-strong);font-weight:600;background:transparent;border-color:transparent}
+.tab.content-tab.active::after{position:absolute;right:10px;bottom:-1px;left:10px;height:2px;background:var(--ds-primary);content:""}
+.tab-count{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 6px;border-radius:999px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-size:12px;line-height:20px}
+.tab.content-tab.active .tab-count{background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+
+/* 列表区组件（沿用原型同名类） */
+.card .list-search{padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--ds-divider)}
+.card .list-toolbar{padding:0;min-height:0;background:transparent;justify-content:flex-start}
+.card .list-pagination{padding:10px 0 0;margin-top:4px;min-height:0;border-top:1px solid var(--ds-divider);justify-content:flex-start}
+.list-pagination button{width:auto;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:4px}
+.card .notice-line{padding:8px 12px;margin:0 0 12px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);font-size:12px}
+
+/* 模态弹框：遮罩 + 居中 + 三段（类名均来自 webd.css） */
+#loginModal,#resetModal{display:block}
+#loginModal.hidden,#resetModal.hidden{display:none!important}
+.list-modal{top:50%;left:50%;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 64px);border-radius:var(--ds-overlay-radius);transform:translate(-50%,-50%)}
+.list-overlay-body label{display:block;margin:10px 0 4px;color:var(--ds-text-secondary);font-size:13px}
+.list-overlay-body p{margin:0 0 8px}
+.list-overlay-footer .row{margin:0}
+.list-close{font-size:18px;line-height:1}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:38px}
+.pw-eye{position:absolute;right:6px;top:50%;height:28px;padding:0 6px;border:0;background:transparent;color:var(--ds-text-secondary);font-size:15px;line-height:1;opacity:.55;transform:translateY(-50%)}
+.pw-eye:hover{opacity:1;background:var(--ds-sunken)}
+.pw-eye.on{opacity:1}
+.pw-wrap input[type="password"]::-ms-reveal,.pw-wrap input[type="password"]::-ms-clear{display:none}
+.pw-result{margin-top:12px;padding:10px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);background:var(--ds-primary-soft);color:var(--ds-primary-text);word-break:break-all}
+
+/* 工作台业务特有布局 */
+.metric-value{font-size:26px;font-weight:600;color:var(--ds-text-strong);line-height:32px}
+.metric-value small{font-size:13px;font-weight:400;color:var(--ds-text-secondary)}
+.metric-card{min-width:0}
+.list-checkbox{display:inline-flex;align-items:center;gap:6px}
+.sidebar-note{margin-left:auto;color:var(--ds-text-secondary);font-size:12px}
+.jump-link{color:var(--ds-primary-text);text-decoration:none}
+.jump-link:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="web-d">
+<aside class="sider">
+  <div class="brand"><span class="brand-mark">W</span><span class="brand-copy">运营工作台<small>全后台页面</small></span></div>
+  <nav class="app-menu" aria-label="业务导航">
+    <button class="menu-leaf level-1 has-active" type="button" aria-current="page"><span class="menu-label">工作台</span></button>
+    <a class="menu-leaf level-1" href="/admin#mailbot"><span class="menu-label">邮件待处理</span></a>
+    <a class="menu-leaf level-1" href="/manifest"><span class="menu-label">舱单导入</span></a>
+    <a class="menu-leaf level-1" href="/tuoshu"><span class="menu-label">托书生成</span></a>
+  </nav>
+  <div class="collapse"><span class="collapse-label muted">Web D · 统一视觉</span></div>
+</aside>
+<header class="topbar">
+  <span class="breadcrumb">工作台 / 总览</span>
+  <span class="who"><span id="who" class="badge"></span><select id="whoSel" class="hidden"></select></span>
+  <a href="./">← 返回订舱数据管理</a>
+</header>
+<nav class="system-tabs" aria-label="系统内页签"><div class="tabs-viewport"><div class="tabs-list" role="tablist">
+  <div class="tab-item is-pinned"><span class="system-tab" role="tab" aria-selected="true">工作台</span></div>
+</div></div><div class="tab-tools"><span class="muted">运营概览</span></div></nav>
+<main class="workspace">
+  <div class="page-host">
+    <section class="page-scope">
+      <article class="page-panel">
+        <div class="page-titlebar">
+          <div><h1>工作台</h1></div>
+          <div class="list-page-actions"><span class="muted">队列 · 班列 · 今日转发</span></div>
+        </div>
+        <div class="page-panel-body">
+          <div class="metric-strip">
+            <div class="metric-card"><div class="metric-label">待处理邮件</div><div class="metric-value"><span id="mPending">–</span> <small>封</small></div><div class="metric-note">错误队列 + 人工处理</div></div>
+            <div class="metric-card"><div class="metric-label">未发出池</div><div class="metric-value"><span id="mPool">–</span> <small>封</small></div><div class="metric-note">每 5 分钟自动重判</div></div>
+            <div class="metric-card"><div class="metric-label">未发运班列</div><div class="metric-value"><span id="mTrains">–</span> <small>趟</small></div><div class="metric-note">按人工状态优先</div></div>
+            <div class="metric-card"><div class="metric-label">今日已转发</div><div class="metric-value"><span id="mForwarded">–</span> <small>封</small></div><div class="metric-note">按本地日期统计</div></div>
+          </div>
+          <section class="list-search">
+            <div class="row list-toolbar">
+              <label class="list-checkbox" title="只看当前用户负责的公司（公司→负责人映射取 bot_config）">
+                <input type="checkbox" id="mineOnly" aria-label="只看待我处理" title="只看当前用户负责的公司（公司→负责人映射取 bot_config，不用邮箱后缀猜）">
+                <span class="checkbox-visual"></span>
+              </label>
+              <span class="sidebar-note" id="dashInfo">加载中…</span>
+            </div>
+            <div class="row list-toolbar">
+              <a class="list-button primary jump-link" href="/admin#mailbot">邮件待处理</a>
+              <a class="list-button jump-link" href="/manifest">舱单导入</a>
+              <a class="list-button jump-link" href="/tuoshu">托书生成</a>
+            </div>
+          </section>
+          <div class="notice-line">今天有 <b id="mUnclassified">–</b> 封下游回复进入人工队列；这类邮件禁止自动放行，需人工确认。</div>
+          <div class="list-table-region">
+            <table>
+              <thead><tr><th>队列</th><th>主题 / 对象</th><th>发件人</th><th>负责人</th><th>时间</th><th>状态</th></tr></thead>
+              <tbody id="dashRows"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+    </section>
+  </div>
+</main>
+</div>
+<div class="toast-region" aria-live="polite"></div>
+<script src="static/auth_mode.js"></script>
+<script>
+let USER = "";
+let SUMMARY = null;
+function esc(s){const d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML;}
+const _origFetch = window.fetch.bind(window);
+window.fetch = function(url, opts){
+  opts = opts || {}; opts.credentials = "same-origin";
+  if (typeof url === "string") url = withShadowUser(url);
+  return _origFetch(url, opts);
+};
+function render(){
+  if (!SUMMARY) return;
+  document.getElementById("mPending").textContent = SUMMARY.pending;
+  document.getElementById("mPool").textContent = SUMMARY.pool;
+  document.getElementById("mTrains").textContent = SUMMARY.unshipped_trains;
+  document.getElementById("mForwarded").textContent = SUMMARY.today_forwarded;
+  document.getElementById("mUnclassified").textContent = SUMMARY.today_unclassified;
+  const rows = [];
+  (SUMMARY.error_items || []).forEach(x => rows.push({q:"待处理", s:x.subject, f:x.sender, o:x.owner, t:x.created_at, st:x.status}));
+  (SUMMARY.pool_items || []).forEach(x => rows.push({q:"未发出池", s:x.subject || x.message_id, f:x.sender, o:x.owner, t:x.last_try_at || x.claimed_at, st:x.status}));
+  (SUMMARY.manual_items || []).forEach(x => rows.push({q:"人工队列", s:x.subject, f:x.sender, o:x.owner, t:x.arrived_at, st:x.status}));
+  const mine = document.getElementById("mineOnly").checked;
+  const shown = mine ? rows.filter(r => r.o === USER) : rows;
+  document.getElementById("dashRows").innerHTML = shown.length
+    ? shown.map(r => `<tr><td>${esc(r.q)}</td><td>${esc(r.s)}</td><td>${esc(r.f)}</td><td>${esc(r.o || "-")}</td><td>${esc(r.t || "-")}</td><td>${esc(r.st)}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="muted">没有符合条件的记录</td></tr>';
+  document.getElementById("dashInfo").textContent = "共 " + shown.length + " 条" + (mine ? "（只看待我处理：" + USER + "）" : "");
+}
+function load(){
+  fetch("api/dashboard/summary").then(r => r.json()).then(j => {
+    if (!j.ok) { document.getElementById("dashInfo").textContent = j.msg || "加载失败"; return; }
+    SUMMARY = j; render();
+  }).catch(() => { document.getElementById("dashInfo").textContent = "加载失败(网络)"; });
+}
+document.getElementById("mineOnly").addEventListener("change", render);
+_origFetch("api/auth_meta", { credentials:"same-origin" }).then(r => r.json()).then(j => {
+  applyAuthMode(j.mode); USER = j.username || "";
+  document.getElementById("who").textContent = USER || "未识别身份";
+  if (AUTH_MODE === "shadow" && document.getElementById("whoSel")) fillWhoSel();
+  load();
+}).catch(() => { applyAuthMode({mode:"auth"}); load(); });
+</script>
+</body>
+</html>

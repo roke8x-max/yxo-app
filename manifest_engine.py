@@ -1169,7 +1169,9 @@ def revert_batch(conn, batch_id):
             conn.execute("UPDATE records SET is_deleted=1, deleted_at=?, deleted_by=? WHERE id=?",
                          (now, "manifest回退", lg["record_id"]))
         else:
-            if lg["field"] in ("客户编码", "目的站") or lg["field"] == "(新增专列箱)":
+            # 增补A/A4：客户编码/目的站是 records 真列，按 old_value 真写回；
+            # 原直接 continue 会标 reverted 却不改库。仅「(新增专列箱)」仍跳过（非真实列）。
+            if lg["field"] == "(新增专列箱)":
                 continue
             # 修正A 改动1b：历史合体 field（如"客户编码/目的站"）无此列，仅放行
             # no such column（记 warning 后跳过、不标记 reverted）；其余 OperationalError 原样抛出。
@@ -1200,20 +1202,18 @@ def revert_item(conn, log_id):
         conn.execute("UPDATE records SET is_deleted=1, deleted_at=?, deleted_by=? WHERE id=?",
                      (now, "manifest回退", lg["record_id"]))
     else:
-        if lg["field"] in ("客户编码", "目的站"):
-            pass
-        else:
-            # 修正A 改动1b：同 revert_batch 的窄异常防御；未知列不回写、不标记 reverted。
-            try:
-                conn.execute(f'UPDATE records SET "{lg["field"]}"=? WHERE id=?',
-                             (lg["old_value"], lg["record_id"]))
-            except sqlite3.OperationalError as e:
-                if "no such column" not in str(e):
-                    raise
-                logging.getLogger(__name__).warning(
-                    "revert 跳过未知列 field=%r record=%s: %s",
-                    lg["field"], lg["record_id"], e)
-                return True
+        # 增补A/A4：客户编码/目的站按 old_value 真写回（原 pass 造成假成功）。
+        # 修正A 改动1b 的窄异常防御保留：未知列不回写、不标记 reverted。
+        try:
+            conn.execute(f'UPDATE records SET "{lg["field"]}"=? WHERE id=?',
+                         (lg["old_value"], lg["record_id"]))
+        except sqlite3.OperationalError as e:
+            if "no such column" not in str(e):
+                raise
+            logging.getLogger(__name__).warning(
+                "revert 跳过未知列 field=%r record=%s: %s",
+                lg["field"], lg["record_id"], e)
+            return True
     conn.execute("UPDATE update_log SET reverted=1, reverted_at=? WHERE id=?", (now, lg["id"]))
     # 若批次内全部已回退，标记批次
     left = conn.execute("SELECT COUNT(*) FROM update_log WHERE batch_id=? AND COALESCE(reverted,0)=0",
