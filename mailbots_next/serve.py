@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import List, Dict, Any, Optional
 import json
 
@@ -82,6 +83,15 @@ from mailbots_next.core.dedup import (
     reset_retry,
     list_unresolved,
     count_unresolved,
+    get_status,
+    join_key,
+    delete_pool_item,
+    write_admin_audit,
+    get_pending_errors,
+    get_manual_errors,
+    mark_error_resolved,
+    list_manual,
+    resolve_manual,
     item_age_days,
     bump_alarm,
     list_expired_alarms,
@@ -1219,6 +1229,266 @@ def stop_pollers():
     _log.info("All ingest pollers stopped")
 
 
+# ===== 任务31 / §6：内部管理接口（技术路线 B，唯一处置逻辑） =====
+# 所有路径均 POST、共用 X-Forward-Secret；状态机仍只有 dedup 三态，禁止第四种。
+_INTERNAL_ADMIN_PATHS = {
+    "/internal/forward",
+    "/internal/pool/list", "/internal/pool/retry", "/internal/pool/close",
+    "/internal/errors/list", "/internal/errors/resolve", "/internal/errors/retry",
+    "/internal/manual/list", "/internal/manual/resolve",
+}
+
+
+def _audit_admin(data, action, target, result, detail=""):
+    """写留痕；审计失败不能影响主流程（机器人生产在跑）。"""
+    try:
+        write_admin_audit(str(data.get("who") or "internal"), action,
+                          str(target or ""), result, str(detail or ""))
+    except Exception as e:
+        _log.warning(f"admin audit write failed: action={action} target={target} err={e}")
+
+
+def _mail_summary(raw_hex="", subject="", sender="", extra=""):
+    """正文摘要（只用于抽屉展示，不参与任何判定）。"""
+    out = {"subject": subject or "", "sender": sender or "",
+           "body_excerpt": "", "attachments": [], "company": ""}
+    if extra:
+        try:
+            obj = json.loads(extra) if isinstance(extra, str) else extra
+            if isinstance(obj, dict):
+                out["company"] = str(obj.get("company") or obj.get("负责公司") or "")
+        except Exception:
+            pass
+    if not raw_hex:
+        return out
+    try:
+        msg = email.message_from_bytes(bytes.fromhex(str(raw_hex)), policy=email.policy.default)
+        out["subject"] = out["subject"] or str(msg.get("Subject") or "")
+        out["sender"] = out["sender"] or str(msg.get("From") or "")
+        for part in msg.walk():
+            if part.is_multipart():
+                continue
+            disp = str(part.get_content_disposition() or "")
+            name = str(part.get_filename() or "")
+            if disp == "attachment" or name:
+                if name:
+                    out["attachments"].append(name)
+                continue
+            if out["body_excerpt"]:
+                continue
+            text = part.get_content()
+            if not isinstance(text, str):
+                continue
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            out["body_excerpt"] = "\n".join(lines[:12])
+    except Exception:
+        pass
+    return out
+
+
+def _owner_of(company):
+    """公司 → 负责人中文姓名；唯一映射在 mailbots_next（bot_config + notify 表）。"""
+    company = (company or "").strip()
+    if not company:
+        return ""
+    try:
+        from mailbots_next.core.daily_report import _owner_display
+        owner = _owner_display(company)
+        return owner if owner and owner != company else ""
+    except Exception:
+        return ""
+
+
+def _enrich(item, raw_hex="", subject="", sender="", extra=""):
+    row = dict(item)
+    summary = _mail_summary(raw_hex, subject or row.get("subject") or "",
+                            sender or row.get("sender") or "", extra)
+    row.update(summary)
+    row["owner"] = _owner_of(row["company"])
+    row["is_sent"] = (str(row.get("status") or "") == STATUS_SENT)
+    return row
+
+
+def _pool_items():
+    items = list_unresolved(limit=int(REPOOL_BATCH_MAX))
+    conn = get_connection()
+    try:
+        enriched = []
+        for it in items:
+            row = conn.execute(
+                "SELECT subject,sender,raw_hex,extra FROM error_queue "
+                "WHERE message_id=? ORDER BY id DESC LIMIT 1", (it["message_id"],)
+            ).fetchone()
+            enriched.append(_enrich(it, row["raw_hex"] if row else "",
+                                    row["subject"] if row else "",
+                                    row["sender"] if row else "",
+                                    row["extra"] if row else ""))
+        return enriched
+    finally:
+        conn.close()
+
+
+def _error_items():
+    pending = get_pending_errors(100)
+    manual = get_manual_errors(100)
+    return ([_enrich(e, e.get("raw_hex") or "", e.get("subject") or "",
+                     e.get("sender") or "", e.get("extra") or "") for e in pending],
+            [_enrich(e, e.get("raw_hex") or "", e.get("subject") or "",
+                     e.get("sender") or "", e.get("extra") or "") for e in manual])
+
+
+def _manual_items(status="pending"):
+    return [_enrich(m) for m in list_manual(100, status)]
+
+
+def _forward_error(data):
+    """`--internal/forward` 与 `/internal/errors/retry` 共用的唯一重发流程。"""
+    error_id = data.get("error_id", data.get("id"))
+    if not error_id or not isinstance(error_id, int):
+        return 400, "Missing or invalid error_id"
+    from mailbots_next.core import claim_manual_forward, reopen_error
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM error_queue WHERE id = ?", (error_id,)).fetchone()
+    conn.close()
+    if not row:
+        return 404, "Error record not found or already processed"
+    target = dict(row)
+    if not claim_manual_forward(error_id):
+        return 404, "Already being processed"
+    try:
+        get_records_provider().force_refresh()
+        processor = new_processor(snapshot())
+        raw_bytes = bytes.fromhex(target["raw_hex"]) if target["raw_hex"] else b""
+        if not raw_bytes:
+            raise ValueError("No raw email data stored")
+        processor.process_email(
+            target["account"] or "", target["folder"] or "",
+            target["message_id"], target["uid"] or 0,
+            target["subject"] or "", target["sender"] or "",
+            target["date"] or "", raw_bytes)
+        return 200, "Forwarded successfully"
+    except Exception as e:
+        _log.error(f"Inbound forward failed for error_id={error_id}: {e}")
+        reopen_error(error_id)
+        return 500, f"Forward failed: {e}"
+
+
+def _admin_json(status, payload):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    return status, body, "application/json; charset=utf-8"
+
+
+def _dispatch_admin(path, data):
+    """返回 (status, body_bytes, content_type)。"""
+    who = str(data.get("who") or "internal")
+
+    if path == "/internal/forward":
+        code, msg = _forward_error(data)
+        return code, str(msg).encode("utf-8"), "text/plain; charset=utf-8"
+
+    if path == "/internal/pool/list":
+        items = _pool_items()
+        return _admin_json(200, {"ok": True, "items": items, "total": count_unresolved()})
+
+    if path == "/internal/pool/retry":
+        mid = str(data.get("message_id") or "").strip()
+        rk = str(data.get("row_key") or "")
+        if not mid:
+            return _admin_json(400, {"ok": False, "msg": "缺少 message_id"})
+        status = get_status(mid, rk)
+        if status == STATUS_SENT:
+            _audit_admin(data, "pool.retry", mid, "refused", "已发出，永不重发")
+            return _admin_json(403, {"ok": False, "msg": "已发出，永不重发"})
+        rc = pool_cli(["retry", mid], row_key=rk, operator=who)
+        if rc != 0:
+            _audit_admin(data, "pool.retry", mid, "failed", f"rc={rc}")
+            return _admin_json(409, {"ok": False, "msg": "重判失败（键不存在或未发出池状态异常）"})
+        _audit_admin(data, "pool.retry", mid, "ok", f"row_key={rk}")
+        return _admin_json(200, {"ok": True, "msg": "已重判"})
+
+    if path == "/internal/pool/close":
+        mid = str(data.get("message_id") or "").strip()
+        rk = str(data.get("row_key") or "")
+        if not mid:
+            return _admin_json(400, {"ok": False, "msg": "缺少 message_id"})
+        key = join_key(mid, rk)
+        status = get_status(mid, rk)
+        if status == STATUS_SENT:
+            _audit_admin(data, "pool.close", key, "refused", "已发出，永不重发")
+            return _admin_json(403, {"ok": False, "msg": "已发出，永不重发"})
+        if str(data.get("mode") or "") == "delete":
+            prefix = str(data.get("confirm_prefix") or "")
+            if len(prefix) < 8 or not key.startswith(prefix[:8]):
+                _audit_admin(data, "pool.delete", key, "refused", "确认前缀不匹配")
+                return _admin_json(400, {"ok": False, "msg": "请输入 message_id 前 8 位"})
+            if status is None:
+                return _admin_json(404, {"ok": False, "msg": "记录不存在"})
+            if not delete_pool_item(mid, rk, prefix[:8], who):
+                _audit_admin(data, "pool.delete", key, "refused", "状态不允许删除")
+                return _admin_json(403, {"ok": False, "msg": "该状态不允许删除"})
+            _audit_admin(data, "pool.delete", key, "ok", "二级确认通过")
+            return _admin_json(200, {"ok": True, "msg": "已删除"})
+        reason = str(data.get("reason") or "").strip()
+        if not reason:
+            return _admin_json(400, {"ok": False, "msg": "请填写认定不必发的原因"})
+        if status is None:
+            return _admin_json(404, {"ok": False, "msg": "记录不存在"})
+        set_status(mid, rk, STATUS_SENT, source="manual", close_reason=reason)
+        _audit_admin(data, "pool.close", key, "ok", reason)
+        return _admin_json(200, {"ok": True, "msg": "已认定不必发"})
+
+    if path == "/internal/errors/list":
+        pending, manual = _error_items()
+        return _admin_json(200, {"ok": True, "items": pending + manual,
+                                 "pending": len(pending), "manual": len(manual),
+                                 "total": len(pending) + len(manual)})
+
+    if path == "/internal/errors/resolve":
+        eid = data.get("id")
+        if not isinstance(eid, int):
+            return _admin_json(400, {"ok": False, "msg": "缺少 id"})
+        conn = get_connection()
+        row = conn.execute("SELECT status FROM error_queue WHERE id=?", (eid,)).fetchone()
+        conn.close()
+        if not row:
+            return _admin_json(404, {"ok": False, "msg": "记录不存在"})
+        if row["status"] == "resolved":
+            return _admin_json(200, {"ok": True, "skipped": True, "msg": "已处理（幂等）"})
+        mark_error_resolved(eid)
+        _audit_admin(data, "errors.resolve", f"error_queue:{eid}", "ok", "标记已处理")
+        return _admin_json(200, {"ok": True, "msg": "已标记已处理"})
+
+    if path == "/internal/errors/retry":
+        eid = data.get("id")
+        if not isinstance(eid, int):
+            return _admin_json(400, {"ok": False, "msg": "缺少 id"})
+        code, msg = _forward_error({"error_id": eid})
+        _audit_admin(data, "errors.retry", f"error_queue:{eid}",
+                     "ok" if code == 200 else "failed", str(msg)[:120])
+        return _admin_json(code, {"ok": code == 200, "msg": str(msg)})
+
+    if path == "/internal/manual/list":
+        status = str(data.get("status") if data.get("status") is not None else "pending")
+        items = _manual_items(status)
+        return _admin_json(200, {"ok": True, "items": items, "total": len(items)})
+
+    if path == "/internal/manual/resolve":
+        mid = data.get("id")
+        if not isinstance(mid, int):
+            return _admin_json(400, {"ok": False, "msg": "缺少 id"})
+        conn = get_connection()
+        row = conn.execute("SELECT status FROM manual_queue WHERE id=?", (mid,)).fetchone()
+        conn.close()
+        if not row:
+            return _admin_json(404, {"ok": False, "msg": "记录不存在"})
+        if row["status"] == "resolved":
+            return _admin_json(200, {"ok": True, "skipped": True, "msg": "已处理（幂等）"})
+        resolve_manual(mid)
+        _audit_admin(data, "manual.resolve", f"manual_queue:{mid}", "ok", "标记已处理")
+        return _admin_json(200, {"ok": True, "msg": "已标记已处理"})
+
+    return _admin_json(404, {"ok": False, "msg": "Not Found"})
+
 class InboundHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -1231,7 +1501,8 @@ class InboundHandler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def do_POST(self):
-        if self.path != "/internal/forward":
+        path = urlparse(self.path).path
+        if path not in _INTERNAL_ADMIN_PATHS:
             self._respond(404, b"Not Found")
             return
 
@@ -1248,57 +1519,11 @@ class InboundHandler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             self._respond(400, b"Invalid JSON")
             return
-
-        error_id = data.get("error_id")
-        if not error_id or not isinstance(error_id, int):
-            self._respond(400, b"Missing or invalid error_id")
+        if not isinstance(data, dict):
+            self._respond(400, b"Invalid JSON")
             return
-
-        from mailbots_next.core import claim_manual_forward, reopen_error, get_connection
-
-        # Direct lookup by error_id instead of O(n) iteration.
-        # Materialize the Row to a plain dict BEFORE closing: Row field
-        # access after conn.close() raises ProgrammingError on some
-        # sqlite builds, which would turn every manual forward into a 500.
-        conn = get_connection()
-        cursor = conn.execute(
-            "SELECT * FROM error_queue WHERE id = ?", (error_id,)
-        )
-        row = cursor.fetchone()
-        conn.close()
-        if not row:
-            self._respond(404, b"Error record not found or already processed")
-            return
-        target = dict(row)
-
-        if not claim_manual_forward(error_id):
-            self._respond(404, b"Already being processed")
-            return
-
-        try:
-            # 手动转发前显式刷新一次（需求3 事件触发点），后续判定仍走共享 provider。
-            get_records_provider().force_refresh()
-            processor = new_processor(snapshot())
-            raw_bytes = bytes.fromhex(target["raw_hex"]) if target["raw_hex"] else b""
-            if not raw_bytes:
-                raise ValueError("No raw email data stored")
-
-            processor.process_email(
-                target["account"] or "",
-                target["folder"] or "",
-                target["message_id"],
-                target["uid"] or 0,
-                target["subject"] or "",
-                target["sender"] or "",
-                target["date"] or "",
-                raw_bytes
-            )
-            self._respond(200, b"Forwarded successfully")
-        except Exception as e:
-            _log.error(f"Inbound forward failed for error_id={error_id}: {e}")
-            reopen_error(error_id)
-            self._respond(500, f"Forward failed: {e}".encode())
-
+        status, payload, ctype = _dispatch_admin(path, data)
+        self._respond(status, payload, ctype)
 
 def start_inbound_server():
     global _inbound_server

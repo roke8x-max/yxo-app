@@ -6,126 +6,223 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" no-cache">
 <title>舱单导入 · 渝新欧订舱</title>
+<link rel="stylesheet" href="static/webd.css">
 <style>
-  :root {
-    --bg:#f5f6f8; --surface:#ffffff; --border:#e5e7eb; --border-light:#f3f4f6;
-    --text:#1f2937; --text-secondary:#6b7280; --title:#111827;
-    --primary:#0f6e56; --primary-hover:#0c5a45; --primary-soft:#e6f4f1;
-    --danger:#dc2626; --danger-soft:#fef2f2; --warn:#b45309; --warn-soft:#fffbeb;
-    --radius-sm:8px; --radius-md:12px;
-    --shadow-sm:0 1px 2px rgba(0,0,0,.04);
-    --transition:all .15s ease;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
-  header { background:var(--primary); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  header a { color:#cfe8df; text-decoration:none; font-size:13px; }
-  header a:hover { text-decoration:underline; }
-  header .who { margin-left:auto; font-size:13px; color:#cfe8df; }
-  main { padding:16px; max-width:1180px; margin:0 auto; }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--shadow-sm); padding:16px; margin-bottom:16px; }
-  .card h3 { margin:0 0 12px; font-size:14px; color:var(--title); display:flex; align-items:center; gap:8px; }
-  .muted { color:var(--text-secondary); font-size:12px; }
-  .hidden { display:none !important; }
-  .btn { border:1px solid var(--border); background:var(--surface); color:var(--text); padding:8px 14px; border-radius:var(--radius-sm); cursor:pointer; font-size:13px; transition:var(--transition); }
-  .btn:hover { border-color:var(--primary); color:var(--primary); }
-  .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
-  .btn-primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); color:#fff; }
-  .btn-primary:disabled { background:#9ca3af; border-color:#9ca3af; cursor:not-allowed; }
-  .btn-danger { background:var(--danger); border-color:var(--danger); color:#fff; }
-  .btn-danger:hover { background:#b91c1c; border-color:#b91c1c; color:#fff; }
-  .btn-sm { padding:4px 10px; font-size:12px; }
-  /* 上传区 */
-  .drop { border:2px dashed var(--border); border-radius:var(--radius-md); padding:28px; text-align:center; color:var(--text-secondary); transition:var(--transition); cursor:pointer; }
-  .drop.drag { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
-  .drop b { color:var(--text); }
-  /* tabs */
-  .tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
-  .tab { padding:7px 14px; border-radius:var(--radius-sm); background:var(--bg); border:1px solid var(--border); cursor:pointer; font-size:13px; color:var(--text-secondary); }
-  .tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
-  .panel { display:none; }
-  .panel.active { display:block; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th,td { border:1px solid var(--border); padding:7px 9px; text-align:left; vertical-align:top; }
-  th { background:var(--bg); color:var(--text-secondary); font-weight:600; white-space:nowrap; }
-  .tag { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; }
-  .tag-补 { background:var(--primary-soft); color:var(--primary); }
-  .tag-改 { background:#eff6ff; color:#1d4ed8; }
-  .tag-增 { background:#ecfdf5; color:#047857; }
-  .tag-警 { background:var(--warn-soft); color:var(--warn); }
-  .tag-错 { background:var(--danger-soft); color:var(--danger); }
-  .tag-新 { background:#faf5ff; color:#7e22ce; }
-  .changes { display:flex; flex-direction:column; gap:4px; }
-  .change-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .change-row .f { font-weight:600; }
-  .change-row .arrow { color:var(--text-secondary); }
-  .change-row .old { color:var(--text-secondary); text-decoration:line-through; }
-  .change-row .new { color:var(--primary); font-weight:600; }
-  .alert-box { border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; margin-bottom:10px; }
-  .alert-box.后缀变更, .alert-box.弱提示 { border-left:4px solid var(--warn); background:var(--warn-soft); }
-  .alert-box.缺班列号 { border-left:4px solid var(--danger); background:var(--danger-soft); }
-  .alert-box.陌生客编, .alert-box.客编重复无法定位, .alert-box.箱号冲突, .alert-box.字段冲突, .alert-box.客编缺失 { border-left:4px solid var(--danger); background:var(--danger-soft); }
-  /* 两改：终态重现（紫）/ 源端缺失建议退舱与改判复核提示（黄，仅提示不写库） */
-  .alert-box.终态重现 { border-left:4px solid #7e22ce; background:#faf5ff; }
-  .alert-box.源端缺失建议退舱, .alert-box.改判复核提示 { border-left:4px solid var(--warn); background:var(--warn-soft); }
-  .term-opts { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
-  .term-opts label { display:flex; align-items:center; gap:6px; cursor:pointer; }
-  .companybar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); }
-  .companybar select, td select.compsel { padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:13px; }
-  .kv { display:flex; gap:18px; flex-wrap:wrap; font-size:12px; color:var(--text-secondary); margin-top:6px; }
-  .kv b { color:var(--text); font-weight:600; }
-  .import-group { border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; margin-bottom:12px; }
-  .import-group .gh { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
-  .import-group input.dest { padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:13px; }
-  .import-group .gh .gclabel { font-size:12px; font-weight:600; color:var(--primary); }
-  .import-group .gh select.gcompsel { padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:13px; }
-  .applybar { position:sticky; bottom:0; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 16px; display:flex; align-items:center; gap:14px; box-shadow:var(--shadow-sm); }
-  .applybar .sum { font-size:13px; color:var(--text-secondary); }
-  .applybar .sum b { color:var(--title); }
-  .applybar .grow { flex:1; }
-  /* 历史 */
-  .batch { border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:10px; overflow:hidden; }
-  .batch .bh { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg); cursor:pointer; flex-wrap:wrap; }
-  .batch .bh .bid { font-weight:600; }
-  .batch .bh .meta { font-size:12px; color:var(--text-secondary); }
-  .batch .bh .act { margin-left:auto; display:flex; gap:6px; }
-  .batch.reverted .bh { opacity:.6; }
-  .batch .logs { padding:10px 12px; display:none; }
-  .batch.open .logs { display:block; }
-  .empty { color:var(--text-secondary); font-size:13px; padding:20px; text-align:center; }
-  code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12px; }
-  .foot-note { font-size:12px; color:var(--text-secondary); margin-top:8px; line-height:1.6; }
-  /* 登录弹层（G9：HTML 与 admin.html loginModal 逐行一致；本页无 .row/.card 输入样式，在此补最小可用样式，不改业务） */
-  #loginModal input[type=text], #loginModal input[type=password] { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; box-sizing:border-box; margin:4px 0 8px; }
-  #loginModal label { display:block; font-size:13px; }
-  #loginModal .row { display:flex; gap:8px; align-items:center; margin-top:10px; }
-  #loginModal button { background:var(--primary); color:#fff; border:none; border-radius:var(--radius-sm); padding:8px 16px; cursor:pointer; font-size:13px; }
-  #loginModal button:hover { background:var(--primary-hover); }
+/* Web D 视觉适配层：颜色 / 圆角 / 字体 / 组件样式一律取 static/webd.css。
+   本段只做旧类名 -> Web D Token 的映射与业务特有布局，不定义第二套配色。 */
+/* ===== Web D 视觉适配层 =====
+ * 变量与组件样式一律取自 static/webd.css（原样复制自 prototype/webd.tokens.css）。
+ * 本段只把旧类名 / 旧变量名映射到 Web D Token，不定义第二套配色、圆角或字体。
+ */
+:root{
+  --bg:var(--ds-canvas); --surface:var(--ds-surface); --border:var(--ds-border); --border-light:var(--ds-divider);
+  --text:var(--ds-text); --text-secondary:var(--ds-text-secondary); --title:var(--ds-text-strong);
+  --primary:var(--ds-primary); --primary-hover:var(--ds-primary-hover); --primary-soft:var(--ds-primary-soft);
+  --danger:var(--ds-danger); --warn:var(--ds-warning);
+  /* 浅色底沿用 Web D 语义色的 8% 混合；旧浏览器回落到下方静态值 */
+  --danger-soft:#FEF3F4; --warn-soft:#FFF8E8;
+  --danger-soft:color-mix(in srgb, var(--ds-danger) 8%, var(--ds-surface));
+  --warn-soft:color-mix(in srgb, var(--ds-warning) 8%, var(--ds-surface));
+  --radius-sm:var(--ds-control-radius); --radius-md:var(--ds-radius);
+  --shadow-sm:var(--ds-shadow-floating); --shadow:var(--ds-shadow-floating); --shadow-lg:var(--ds-shadow-overlay);
+  --transition:all .15s ease;
+}
+.hidden{display:none!important}
+body{margin:0;background:var(--ds-canvas);color:var(--ds-text);font-size:14px}
+.muted{color:var(--ds-text-secondary);font-size:12px}
+.ok{color:var(--ds-success);font-weight:600}
+.bad{color:var(--ds-danger);font-weight:600}
+.tr-disabled{opacity:.55}
+code{background:var(--ds-sunken);color:var(--ds-text);padding:1px 5px;border-radius:var(--ds-control-radius);font-size:12px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-primary-soft);color:var(--ds-primary-text);font-size:12px;font-weight:500}
+
+/* 壳层：尺寸 / 配色全部取自 webd.css，这里只补业务节点布局 */
+.topbar .who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ds-text-secondary);font-size:12px}
+.topbar a{color:var(--ds-primary-text);font-size:13px;text-decoration:none}
+.topbar a:hover{text-decoration:underline}
+.system-tab{display:flex;align-items:center}
+.page-panel-body{display:flex;flex-direction:column;gap:14px;padding:16px}
+.wd-tabpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.page-panel{overflow:visible}
+.sider a.menu-leaf{text-decoration:none}
+.sider a.menu-leaf[aria-current="page"]{background:var(--ds-primary-soft);color:var(--ds-primary-text);font-weight:500;box-shadow:inset 3px 0 0 var(--ds-primary)}
+
+/* 卡片 / 分区 */
+.card{min-width:0;padding:16px;margin:0;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);box-shadow:none}
+.card h3{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text-strong);font-size:14px;font-weight:600}
+.card h3 button{vertical-align:middle}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+
+/* 按钮：与 .list-button 同一套外观 */
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:var(--transition)}
+button:hover,.btn:hover{border-color:var(--ds-control-border-hover);background:var(--ds-sunken);color:var(--ds-text)}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.list-button.primary,.btn-primary{border-color:var(--ds-primary-action);background:var(--ds-primary-action);color:var(--ds-surface)}
+.list-button.primary:hover,.btn-primary:hover{background:var(--ds-primary-hover);border-color:var(--ds-primary-hover);color:var(--ds-surface)}
+button.ghost{color:var(--ds-primary-text)}
+button.ghost:hover{background:var(--ds-primary-soft);border-color:var(--ds-primary);color:var(--ds-primary-text)}
+button.danger,.btn-danger{border-color:var(--ds-danger);background:var(--ds-danger);color:var(--ds-surface)}
+button.danger:hover,.btn-danger:hover{filter:brightness(.92);color:var(--ds-surface)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}
+
+/* 表单控件 */
+input,select,textarea{min-width:0;height:32px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ds-control-border-focus);box-shadow:0 0 0 2px var(--ds-focus-ring)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]){width:100%}
+input[type=checkbox],input[type=radio]{width:auto;height:auto;accent-color:var(--ds-primary)}
+input[type=file]{width:auto;height:auto;padding:6px 10px}
+select{width:auto;max-width:100%}
+textarea{height:auto;padding:8px 10px;resize:vertical}
+
+/* 表格：仅表格容器局部横向滚动，页面本身不出现横向滚动 */
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--ds-surface);font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text);text-align:left;white-space:nowrap}
+th{height:40px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-weight:500}
+tbody tr:hover td{background:var(--ds-surface-subtle)}
+.list-table-region{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--ds-divider);border-radius:var(--ds-control-radius)}
+.list-table-region table{min-width:100%}
+.list-table-region td,.list-table-region th{white-space:nowrap}
+
+/* 内容 Tabs */
+.tabs.content-tabs{display:flex;align-items:stretch;gap:4px;min-height:44px;padding:0 8px;margin:0 0 14px;border-bottom:1px solid var(--ds-divider);background:var(--ds-surface);overflow-x:auto;flex-wrap:nowrap}
+.tab.content-tab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:0;background:transparent;color:var(--ds-text-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;transition:none}
+.tab.content-tab:hover{color:var(--ds-text);background:var(--ds-surface-subtle)}
+.tab.content-tab.active{color:var(--ds-text-strong);font-weight:600;background:transparent;border-color:transparent}
+.tab.content-tab.active::after{position:absolute;right:10px;bottom:-1px;left:10px;height:2px;background:var(--ds-primary);content:""}
+.tab-count{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 6px;border-radius:999px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-size:12px;line-height:20px}
+.tab.content-tab.active .tab-count{background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+
+/* 列表区组件（沿用原型同名类） */
+.card .list-search{padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--ds-divider)}
+.card .list-toolbar{padding:0;min-height:0;background:transparent;justify-content:flex-start}
+.card .list-pagination{padding:10px 0 0;margin-top:4px;min-height:0;border-top:1px solid var(--ds-divider);justify-content:flex-start}
+.list-pagination button{width:auto;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:4px}
+.card .notice-line{padding:8px 12px;margin:0 0 12px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);font-size:12px}
+
+/* 模态弹框：遮罩 + 居中 + 三段（类名均来自 webd.css） */
+#loginModal,#resetModal{display:block}
+#loginModal.hidden,#resetModal.hidden{display:none!important}
+.list-modal{top:50%;left:50%;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 64px);border-radius:var(--ds-overlay-radius);transform:translate(-50%,-50%)}
+.list-overlay-body label{display:block;margin:10px 0 4px;color:var(--ds-text-secondary);font-size:13px}
+.list-overlay-body p{margin:0 0 8px}
+.list-overlay-footer .row{margin:0}
+.list-close{font-size:18px;line-height:1}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:38px}
+.pw-eye{position:absolute;right:6px;top:50%;height:28px;padding:0 6px;border:0;background:transparent;color:var(--ds-text-secondary);font-size:15px;line-height:1;opacity:.55;transform:translateY(-50%)}
+.pw-eye:hover{opacity:1;background:var(--ds-sunken)}
+.pw-eye.on{opacity:1}
+.pw-wrap input[type="password"]::-ms-reveal,.pw-wrap input[type="password"]::-ms-clear{display:none}
+.pw-result{margin-top:12px;padding:10px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);background:var(--ds-primary-soft);color:var(--ds-primary-text);word-break:break-all}
+/* ===== manifest.html 业务特有规则 ===== */
+.drop{padding:28px;border:2px dashed var(--ds-control-border);border-radius:var(--ds-radius);background:var(--ds-surface-subtle);color:var(--ds-text-secondary);text-align:center;cursor:pointer;transition:var(--transition)}
+.drop:hover{border-color:var(--ds-primary);color:var(--ds-primary-text)}
+.drop.drag{border-color:var(--ds-primary);background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+.drop b{color:var(--ds-text-strong)}
+.drop p{margin:0 0 6px}
+.panel{display:none}
+.panel.active{display:block}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-surface-subtle);color:var(--ds-text-secondary);font-size:12px;font-weight:600}
+.tag-补{border-color:var(--ds-primary);background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+.tag-改{border-color:var(--ds-primary);color:var(--ds-primary-text)}
+.tag-增{border-color:var(--ds-success);color:var(--ds-success)}
+.tag-警,.tag-终态重现{border-color:var(--ds-warning);color:var(--ds-warning)}
+.tag-错,.tag-新{border-color:var(--ds-danger);color:var(--ds-danger)}
+.changes{display:flex;flex-direction:column;gap:4px}
+.change-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.change-row .f{font-weight:600;color:var(--ds-text-strong)}
+.change-row .arrow{color:var(--ds-text-secondary)}
+.change-row .old{color:var(--ds-text-secondary);text-decoration:line-through}
+.change-row .new{color:var(--ds-primary-text);font-weight:600}
+.alert-box{padding:12px;margin-bottom:10px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);background:var(--ds-surface-subtle)}
+.alert-box.后缀变更,.alert-box.弱提示,.alert-box.源端缺失建议退舱,.alert-box.改判复核提示{border-left:4px solid var(--ds-warning)}
+.alert-box.缺班列号,.alert-box.陌生客编,.alert-box.客编重复无法定位,.alert-box.箱号冲突,.alert-box.字段冲突,.alert-box.客编缺失{border-left:4px solid var(--ds-danger)}
+.alert-box.终态重现{border-left:4px solid var(--ds-warning)}
+.term-opts{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.term-opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.companybar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:12px;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface-subtle)}
+.companybar b{color:var(--ds-text-strong)}
+.companybar select,td select.compsel{padding:6px 8px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);font-size:13px}
+.kv{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--ds-text-secondary);margin-top:6px}
+.kv b{color:var(--ds-text-strong);font-weight:600}
+.import-group{margin-bottom:12px;padding:12px;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface)}
+.import-group .gh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.import-group input.dest{padding:6px 8px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);font-size:13px}
+.import-group .gh .gclabel{font-size:12px;font-weight:600;color:var(--ds-primary-text)}
+.import-group .gh select.gcompsel{padding:6px 8px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);font-size:13px}
+.applybar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 16px;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);box-shadow:var(--ds-shadow-floating)}
+.applybar .sum{font-size:13px;color:var(--ds-text-secondary)}
+.applybar .sum b{color:var(--ds-text-strong)}
+.applybar .grow{flex:1}
+.batch{margin-bottom:10px;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);overflow:hidden}
+.batch .bh{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--ds-surface-subtle);cursor:pointer;flex-wrap:wrap}
+.batch .bh .bid{font-weight:600;color:var(--ds-text-strong)}
+.batch .bh .meta{font-size:12px;color:var(--ds-text-secondary)}
+.batch .bh .act{margin-left:auto;display:flex;gap:6px}
+.batch.reverted .bh{opacity:.6}
+.batch .logs{padding:10px 12px;display:none;border-top:1px solid var(--ds-divider)}
+.batch.open .logs{display:block}
+.batch .logs .list-table-region{border:0}
+.empty{padding:20px;color:var(--ds-text-secondary);font-size:13px;text-align:center}
+.foot-note{font-size:12px;color:var(--ds-text-secondary);margin-top:8px;line-height:1.6}
+#loginModal input[type=text],#loginModal input[type=password]{width:100%;height:32px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);font-size:13px;box-sizing:border-box;margin:4px 0 8px}
+#loginModal label{display:block;font-size:13px}
+#loginModal .row{display:flex;gap:8px;align-items:center;margin-top:10px}
+#batches,#deferList,#panel-updates,#panel-imports,#panel-alerts{min-width:0}
+
 </style>
 </head>
 <body>
-<header>
-  <h1>🚢 舱单 / 箱号 统一导入</h1>
+<div class="web-d">
+<aside class="sider">
+  <div class="brand"><span class="brand-mark">Y</span><span class="brand-copy">渝新欧订舱<small>运营后台</small></span></div>
+  <nav class="app-menu" aria-label="业务导航">
+    <a class="menu-leaf level-1" href="./"><span class="menu-label">订舱数据管理</span></a>
+    <div class="menu-leaf level-1" aria-current="page"><span class="menu-label">舱单导入</span></div>
+    <a class="menu-leaf level-1" href="/tuoshu"><span class="menu-label">托书生成</span></a>
+    <a class="menu-leaf level-1" href="/admin"><span class="menu-label">系统管理</span></a>
+    
+  </nav>
+  <div class="collapse"><span class="collapse-label muted">Web D · 统一视觉</span></div>
+</aside>
+<header class="topbar">
+  <span class="breadcrumb">舱单导入 / 统一导入</span>
+  <span class="who"><span id="who"></span><select id="whoSel" class="hidden"></select></span>
   <a href="javascript:history.back()">← 返回</a>
-  <span class="who" id="who"></span>
-  <select id="whoSel" class="hidden"></select>
 </header>
+<nav class="system-tabs" aria-label="系统内页签">
+  <div class="tabs-viewport"><div class="tabs-list" role="tablist">
+    <div class="tab-item is-pinned"><span class="system-tab" role="tab" aria-selected="true">舱单导入</span></div>
+  </div></div>
+  <div class="tab-tools"><span class="muted">运营后台</span></div>
+</nav>
+<main class="workspace">
+  <div class="page-host">
+    <div class="page-scope">
+      <article class="page-panel">
+        <div class="page-titlebar">
+          <div><h1>舱单 / 箱号 统一导入</h1></div>
+          <div class="list-page-actions"><span class="muted">空跑差异 · 确认后写库</span></div>
+        </div>
+        <div class="page-panel-body">
 
 <!-- 登录弹层（G9：与 admin.html loginModal 等价；未登录访问受保护接口 → 401 → 弹出本层） -->
-<div id="loginModal" class="hidden">
-  <div class="card" style="max-width:420px;margin:80px auto">
-    <h3>渝新欧 · 订舱数据管理 — 请登录</h3>
-    <p class="muted">服务端 session，关闭页面后需重新登录除非勾选记住我</p>
-    <label>用户名 <input id="loginUser" type="text" autocomplete="username"></label>
-    <label>密码 <input id="loginPass" type="password" autocomplete="current-password"></label>
-    <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
-    <div id="loginErr" class="muted"></div>
-    <div class="row"><button id="loginGo">登录</button></div>
+<div id="loginModal" class="list-scrim hidden">
+  <div class="list-modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="list-overlay-header"><h2 id="loginTitle">请登录</h2></div>
+    <div class="list-overlay-body">
+      <p class="muted">渝新欧 · 订舱数据管理</p>
+      <p class="muted">服务端 session，关闭页面后需重新登录除非勾选记住我</p>
+      <label>用户名 <input id="loginUser" type="text" autocomplete="username"></label>
+      <label>密码 <input id="loginPass" type="password" autocomplete="current-password"></label>
+      <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
+      <div id="loginErr" class="muted"></div>
+    </div>
+    <div class="list-overlay-footer"><button id="loginGo" class="btn-primary">登录</button></div>
   </div>
 </div>
 
-<main>
   <div id="forbidden" class="card hidden">
     <h3>⛔ 无权限</h3>
     <p class="muted">舱单导入仅限指定管理员（毛骁洋）使用。请用本人身份进入。</p>
@@ -137,7 +234,7 @@
       <h3>① 上传舱单 / 箱号文件</h3>
       <div class="drop" id="drop">
         <p>将 <b>.xlsx</b> 文件拖到这里，或 <b>点击选择</b></p>
-        <p class="muted">支持「舱单模板」（含班列号）与「箱号模板」（仅客编+箱号）。系统先空跑出差异，确认后再写库。</p>
+        <p class="muted">支持「舱单模板」（含班列号）；「箱号模板」仅用于库内已有客编的箱号补录，新客编请用舱单模板并提供班列号。系统先空跑出差异，确认后再写库。</p>
         <input type="file" id="file" accept=".xlsx,.xls" class="hidden">
       </div>
       <div id="uploadInfo" class="muted" style="margin-top:10px;"></div>
@@ -149,21 +246,26 @@
       <!-- 两改：批量默认负责公司。选择后应用于本批所有尚未单独指定的新增行；
            终态重现选 B 建行时同样取该值（终态区不另设下拉）。未选留空，不写死默认公司。
            本任务：本栏是「全局默认」，对所有专列生效；只想设某一趟，用下方该组组头的「本专列负责公司」。 -->
-      <div id="companyBar" class="companybar hidden">
+      <div id="companyBar" class="companybar list-search hidden">
         <b>批量默认负责公司</b>
         <select id="companyBatch"><option value="">（未选，留空）</option></select>
         <span class="muted">对所有待导入专列生效；只想设某一趟，请用下方各专列组头的「本专列负责公司」。</span>
         <span class="muted">选项复用「开票子公司名称」字段选项（选项维护里可增删），此处不另建清单。</span>
       </div>
-      <div class="tabs">
-        <div class="tab active" data-tab="updates">更新 <span id="cUpdates">0</span></div>
-        <div class="tab" data-tab="imports">待导入专列 <span id="cImports">0</span></div>
-        <div class="tab" data-tab="alerts">报警 / 待处理 <span id="cAlerts">0</span></div>
+      <div class="metric-strip">
+        <div class="metric-card"><div class="metric-label">更新</div><div class="metric-note">既有行字段变化，确认后写库</div></div>
+        <div class="metric-card"><div class="metric-label">待导入专列</div><div class="metric-note">空跑差异，逐专列确认</div></div>
+        <div class="metric-card"><div class="metric-label">报警 / 待处理</div><div class="metric-note">需人工复核的差异项</div></div>
       </div>
-      <div class="panel active" id="panel-updates"></div>
-      <div class="panel" id="panel-imports"></div>
-      <div class="panel" id="panel-alerts"></div>
-      <div class="foot-note">
+      <div class="tabs content-tabs" role="tablist">
+        <div class="tab content-tab active" data-tab="updates">更新 <span id="cUpdates" class="tab-count">0</span></div>
+        <div class="tab content-tab" data-tab="imports">待导入专列 <span id="cImports" class="tab-count">0</span></div>
+        <div class="tab content-tab" data-tab="alerts" title="报警 / 待处理 N：计数含弱提示等纯提示项">报警 / 待处理 <span id="cAlerts" class="tab-count">0</span></div>
+      </div>
+      <div class="panel active list-table-region" id="panel-updates"></div>
+      <div class="panel list-table-region" id="panel-imports"></div>
+      <div class="panel list-table-region" id="panel-alerts"></div>
+      <div class="foot-note notice-line">
         说明：发班时间按系统现行标准 <code>YYYY-MM-DD</code> 归一（与库一致）；
         引擎只写白名单字段（班列号 / 口岸 / 发班时间 / 箱号 / 封号 / 箱属 / 目的站），
         品名、放箱地、还箱、前后端运输、atb、运输条款等字段永不触碰。
@@ -173,7 +275,7 @@
     </div>
 
     <!-- 3. 应用（分三类独立确认） -->
-    <div class="applybar hidden" id="applyBar">
+    <div class="applybar list-toolbar hidden" id="applyBar">
       <span class="sum" id="applySum"></span>
       <span class="grow"></span>
       <button class="btn" id="discardBtn">放弃</button>
@@ -186,17 +288,26 @@
     <!-- 4. 历史 -->
     <div class="card">
       <h3>③ 导入历史 / 回退</h3>
-      <div id="batches"><div class="empty">暂无导入批次</div></div>
+      <div id="batches" class="list-table-region"><div class="empty">暂无导入批次</div></div>
+      <div class="list-pagination"><span class="muted">批次按时间倒序 · 展开日志可查看逐条明细</span></div>
     </div>
 
     <!-- 两改：暂缓池（终态重现 · 只问一次）。A暂缓默认下次不再弹；可撤销（重弹 A/B/C）或改判为 B（下次直接走新增）。 -->
     <div class="card">
       <h3>④ 暂缓池（终态重现 · 只问一次） <button class="btn btn-sm" id="reloadDeferBtn">刷新</button></h3>
-      <div class="muted">A暂缓 = 渝新欧还没操作（本次不新增，默认下次不再问）；B改判 = 已退舱新需要（下次直接走新增，不自动失效）。撤销后回到未决定状态，下次重弹。</div>
-      <div id="deferList" style="margin-top:8px;"><div class="empty">加载中…</div></div>
+      <div class="muted">A暂缓 = 渝新欧还没操作（本次不新增；该客编在本批班列全局缺席时自动失效）；B改判 = 已退舱新需要（下次直接走新增，不自动失效）。撤销后回到未决定状态，下次重弹。</div>
+      <div id="deferList" class="list-table-region" style="margin-top:8px;"><div class="empty">加载中…</div></div>
+    </div>
+        </div>
+        </div>
+      </article>
     </div>
   </div>
 </main>
+</div>
+<div class="toast-region" aria-live="polite"></div>
+<!-- 设计系统预留的抽屉容器：本任务无抽屉业务，保持空且隐藏 -->
+<div class="list-drawer hidden" aria-hidden="true"></div>
 
 <script src="static/auth_mode.js"></script>
 <script>
@@ -269,6 +380,8 @@ let COMPANIES = [];
 let COMPANY_BATCH = "";
 // 终态重现选择：core -> {core, record_id, decision(A/B/C), train, pending_row}。默认不预选，必须显式点选。
 const terminalDecisions = {};
+// 增补A/A5：待导入专列勾选状态（train_no -> bool，默认全选；只提交勾选的分组）
+const IMPORT_PICK = {};
 
 // 内部字段名 → 中文显示名（用于报警区域"库内值"/"文件值"展示）
 const FIELD_LABELS = {
@@ -347,10 +460,10 @@ function buildCompanyBatchOptions() {
     COMPANY_BATCH = sel.value || "";
     // 仅覆盖尚未单独指定的行（单行覆盖优先于批量默认）。
     // 本任务：组头设过的组（g._gcomp）整组跳过，否则组级设置会被全局值覆写（§4 规则 3）。
-    // 这里保留「可覆盖非空值」的原行为，不加 !r["负责公司"]；那个条件只属于 renderImports 的兜底。
+    // 增补A/A7：只填空值行；已填值不被全局默认覆盖（组头整组覆盖由 _gcomp 控制，保持不变）。
     const d = (LAST_DIFF && LAST_DIFF.diff) || {};
     (d.imports || []).forEach(g => (g.rows || []).forEach(r => {
-      if (!g["_gcomp"] && !r._ctouched) r["负责公司"] = COMPANY_BATCH;
+      if (!g["_gcomp"] && !r._ctouched && !r["负责公司"]) r["负责公司"] = COMPANY_BATCH;
     }));
     if (LAST_DIFF) renderDiff(LAST_DIFF);
   };
@@ -369,7 +482,7 @@ function makeCompanySelect(value, onchange) {
 function bindUpload() {
   const drop = document.getElementById("drop");
   const file = document.getElementById("file");
-  drop.addEventListener("click", () => file.click());
+  drop.addEventListener("click", e => { if (e.target === drop) file.click(); });  // A8：file 是 drop 子元素，防冒泡递归
   file.addEventListener("change", () => { if (file.files[0]) onFile(file.files[0]); });
   ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drag"); }));
   ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drag"); }));
@@ -608,7 +721,19 @@ function renderImports(imports) {
   const p = document.getElementById("panel-imports");
   p.innerHTML = "";
   if (!imports.length) { p.appendChild(el("div", { class:"empty", text:"无待导入（陌生客编按班列客编总数判专列/散舱后放行进此清单）" })); return; }
+  p.appendChild(el("label", { class:"muted", style:"display:flex;align-items:center;gap:6px;margin-bottom:8px;" }, [
+    el("input", { type:"checkbox", id:"importAll",
+      checked: imports.every(g => IMPORT_PICK[g.train_no] !== false),
+      onchange: e => { imports.forEach(g => { IMPORT_PICK[g.train_no] = e.target.checked; });
+                       if (LAST_DIFF) renderDiff(LAST_DIFF); } }),
+    "全选待导入专列（默认全选）"
+  ]));
   imports.forEach(g => {
+    if (IMPORT_PICK[g.train_no] === undefined) IMPORT_PICK[g.train_no] = true;
+    const pickImp = el("input", { type:"checkbox", class:"impick", checked: IMPORT_PICK[g.train_no] !== false,
+      onchange: e => { IMPORT_PICK[g.train_no] = e.target.checked;
+        const allBox = document.getElementById("importAll");
+        if (allBox) allBox.checked = imports.every(x => IMPORT_PICK[x.train_no] !== false); } });
     destInputs[g.train_no] = g["目的站建议"] || "";
     // 两改：新到行继承当前批量默认（尚未单独指定且为空时）；单行改过的不动。
     // 本任务：组头设过的组（g._gcomp）整组跳过 —— 已设值以 r["负责公司"] 现值为准，渲染时不重算。
@@ -640,6 +765,7 @@ function renderImports(imports) {
       if (LAST_DIFF) renderDiff(LAST_DIFF);
     };
     const gh = el("div", { class:"gh" }, [
+      pickImp,
       el("span", { class:"tag tag-新", text:g["班列类型"] || "新专列" }),
       el("b", { text:g.train_no }),
       el("span", { class:"muted", text:"口岸 " + (g["口岸"] || "—") + " · 发班 " + (g["发班时间"] || "—") + " · " + nBox + " 箱" }),
@@ -695,7 +821,9 @@ function renderAlerts(alerts) {
       }
       box.appendChild(kv);
     }
-    if (a["库内值"]) {
+    if (typeof a["库内值"] === "string") {
+      box.appendChild(el("div", { class:"muted", style:"margin-top:4px;", text:"库内值：" + a["库内值"] }));
+    } else if (a["库内值"]) {
       const kv = el("div", { class:"kv" });
       for (const k in a["库内值"]) {
         const label = FIELD_LABELS[k] || k;
@@ -828,8 +956,8 @@ function _doApply(category) {
       diff: { updates: u, imports: [], alerts_applied: [], terminal_decisions: [],
               defer_expired: d.defer_expired || [] } };
   } else if (category === "imports") {
-    const im = d.imports || [];
-    if (!im.length) { alert("没有待导入的专列。"); return; }
+    const im = (d.imports || []).filter(g => IMPORT_PICK[g.train_no] !== false);
+    if (!im.length) { alert("没有勾选待导入的专列。"); return; }
     const nInsert = im.reduce((s, g) => s + (g.rows ? g.rows.length : 0), 0);
     if (!confirm("确认导入 " + im.length + " 趟专列（" + nInsert + " 箱）？系统会先整库快照，可回退。")) return;
     const imports = im.map(g => ({
@@ -1039,7 +1167,7 @@ function renderBatchCard(b) {
   const bh = el("div", { class:"bh", onclick: () => toggleBatch(card, b.batch_id) }, [
     el("span", { class:"bid", text:b.batch_id }),
     el("span", { class:"meta", text:b.operator + " · " + (b.created_at || "") }),
-    el("span", { class:"meta", text:"更新 " + b.n_update + " · 新增 " + b.n_insert + " · 后缀 " + b.n_alert }),
+    el("span", { class:"meta", text:"更新 " + b.n_update + " · 新增 " + b.n_insert + " · 处理 " + b.n_alert }),
     b.reverted ? el("span", { class:"tag tag-错", text:"已回退" }) : null,
   ]);
   const act = el("div", { class:"act" }, [

@@ -6,83 +6,190 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>托书生成 · 渝新欧订舱</title>
+<link rel="stylesheet" href="static/webd.css">
 <style>
-  :root {
-    --bg:#f5f6f8; --surface:#ffffff; --border:#e5e7eb; --border-light:#f3f4f6;
-    --text:#1f2937; --text-secondary:#6b7280; --title:#111827;
-    --primary:#0f6e56; --primary-hover:#0c5a45; --primary-soft:#e6f4f1;
-    --danger:#dc2626; --danger-soft:#fef2f2; --warn:#b45309; --warn-soft:#fffbeb;
-    --radius-sm:8px; --radius-md:12px;
-    --shadow-sm:0 1px 2px rgba(0,0,0,.04);
-    --transition:all .15s ease;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
-  header { background:var(--primary); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  header a { color:#cfe8df; text-decoration:none; font-size:13px; }
-  header a:hover { text-decoration:underline; }
-  main { padding:16px; max-width:1100px; margin:0 auto; }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--shadow-sm); padding:16px; margin-bottom:16px; }
-  .card h3 { margin:0 0 12px; font-size:14px; color:var(--title); }
-  .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
-  .fld { display:flex; flex-direction:column; gap:5px; }
-  .fld label { font-size:12px; color:var(--text-secondary); font-weight:500; }
-  input,select { border:1px solid var(--border); border-radius:var(--radius-sm); padding:7px 10px; font-size:13px; background:var(--surface); color:var(--text); outline:none; width:100%; }
-  input:focus,select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(15,110,86,.1); }
-  button { background:var(--primary); color:#fff; border:none; border-radius:var(--radius-sm); padding:8px 16px; cursor:pointer; font-size:13px; transition:var(--transition); }
-  button:hover { background:var(--primary-hover); }
-  button.ghost { background:var(--surface); color:var(--primary); border:1px solid var(--primary); }
-  button.ghost:hover { background:var(--primary-soft); }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  .actions { display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
-  table { border-collapse:collapse; width:100%; font-size:13px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
-  th,td { border-bottom:1px solid var(--border-light); padding:8px 10px; text-align:left; }
-  th { background:var(--primary-soft); color:var(--primary); font-weight:600; }
-  tbody tr:nth-child(even) { background:#fafafa; }
-  tbody tr:last-child td { border-bottom:none; }
-  .muted { color:var(--text-secondary); }
-  .warn-txt { color:var(--warn); font-size:12px; }
-  .bad { color:var(--danger); font-weight:600; }
-  .hidden { display:none; }
-  .summary { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:10px; font-size:13px; }
-  .summary b { color:var(--primary); font-size:16px; }
-  .tip { background:var(--warn-soft); border:1px solid #fde68a; color:var(--warn); padding:10px 12px; border-radius:var(--radius-sm); font-size:12.5px; margin-bottom:12px; line-height:1.6; }
-  #denied { text-align:center; padding:80px 20px; }
-  #msg { margin-left:6px; font-size:13px; }
-  @media (max-width:640px){ main{padding:8px;} th,td{padding:5px 6px;font-size:12px;} }
+/* Web D 视觉适配层：颜色 / 圆角 / 字体 / 组件样式一律取 static/webd.css。
+   本段只做旧类名 -> Web D Token 的映射与业务特有布局，不定义第二套配色。 */
+/* ===== Web D 视觉适配层 =====
+ * 变量与组件样式一律取自 static/webd.css（原样复制自 prototype/webd.tokens.css）。
+ * 本段只把旧类名 / 旧变量名映射到 Web D Token，不定义第二套配色、圆角或字体。
+ */
+:root{
+  --bg:var(--ds-canvas); --surface:var(--ds-surface); --border:var(--ds-border); --border-light:var(--ds-divider);
+  --text:var(--ds-text); --text-secondary:var(--ds-text-secondary); --title:var(--ds-text-strong);
+  --primary:var(--ds-primary); --primary-hover:var(--ds-primary-hover); --primary-soft:var(--ds-primary-soft);
+  --danger:var(--ds-danger); --warn:var(--ds-warning);
+  /* 浅色底沿用 Web D 语义色的 8% 混合；旧浏览器回落到下方静态值 */
+  --danger-soft:#FEF3F4; --warn-soft:#FFF8E8;
+  --danger-soft:color-mix(in srgb, var(--ds-danger) 8%, var(--ds-surface));
+  --warn-soft:color-mix(in srgb, var(--ds-warning) 8%, var(--ds-surface));
+  --radius-sm:var(--ds-control-radius); --radius-md:var(--ds-radius);
+  --shadow-sm:var(--ds-shadow-floating); --shadow:var(--ds-shadow-floating); --shadow-lg:var(--ds-shadow-overlay);
+  --transition:all .15s ease;
+}
+.hidden{display:none!important}
+body{margin:0;background:var(--ds-canvas);color:var(--ds-text);font-size:14px}
+.muted{color:var(--ds-text-secondary);font-size:12px}
+.ok{color:var(--ds-success);font-weight:600}
+.bad{color:var(--ds-danger);font-weight:600}
+.tr-disabled{opacity:.55}
+code{background:var(--ds-sunken);color:var(--ds-text);padding:1px 5px;border-radius:var(--ds-control-radius);font-size:12px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-primary-soft);color:var(--ds-primary-text);font-size:12px;font-weight:500}
+
+/* 壳层：尺寸 / 配色全部取自 webd.css，这里只补业务节点布局 */
+.topbar .who{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ds-text-secondary);font-size:12px}
+.topbar a{color:var(--ds-primary-text);font-size:13px;text-decoration:none}
+.topbar a:hover{text-decoration:underline}
+.system-tab{display:flex;align-items:center}
+.page-panel-body{display:flex;flex-direction:column;gap:14px;padding:16px}
+.wd-tabpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.page-panel{overflow:visible}
+.sider a.menu-leaf{text-decoration:none}
+.sider a.menu-leaf[aria-current="page"]{background:var(--ds-primary-soft);color:var(--ds-primary-text);font-weight:500;box-shadow:inset 3px 0 0 var(--ds-primary)}
+
+/* 卡片 / 分区 */
+.card{min-width:0;padding:16px;margin:0;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);box-shadow:none}
+.card h3{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text-strong);font-size:14px;font-weight:600}
+.card h3 button{vertical-align:middle}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+
+/* 按钮：与 .list-button 同一套外观 */
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:var(--transition)}
+button:hover,.btn:hover{border-color:var(--ds-control-border-hover);background:var(--ds-sunken);color:var(--ds-text)}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.list-button.primary,.btn-primary{border-color:var(--ds-primary-action);background:var(--ds-primary-action);color:var(--ds-surface)}
+.list-button.primary:hover,.btn-primary:hover{background:var(--ds-primary-hover);border-color:var(--ds-primary-hover);color:var(--ds-surface)}
+button.ghost{color:var(--ds-primary-text)}
+button.ghost:hover{background:var(--ds-primary-soft);border-color:var(--ds-primary);color:var(--ds-primary-text)}
+button.danger,.btn-danger{border-color:var(--ds-danger);background:var(--ds-danger);color:var(--ds-surface)}
+button.danger:hover,.btn-danger:hover{filter:brightness(.92);color:var(--ds-surface)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}
+
+/* 表单控件 */
+input,select,textarea{min-width:0;height:32px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-control-radius);background:var(--ds-surface);color:var(--ds-text);font:inherit;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ds-control-border-focus);box-shadow:0 0 0 2px var(--ds-focus-ring)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]){width:100%}
+input[type=checkbox],input[type=radio]{width:auto;height:auto;accent-color:var(--ds-primary)}
+input[type=file]{width:auto;height:auto;padding:6px 10px}
+select{width:auto;max-width:100%}
+textarea{height:auto;padding:8px 10px;resize:vertical}
+
+/* 表格：仅表格容器局部横向滚动，页面本身不出现横向滚动 */
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--ds-surface);font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--ds-divider);color:var(--ds-text);text-align:left;white-space:nowrap}
+th{height:40px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-weight:500}
+tbody tr:hover td{background:var(--ds-surface-subtle)}
+.list-table-region{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--ds-divider);border-radius:var(--ds-control-radius)}
+.list-table-region table{min-width:100%}
+.list-table-region td,.list-table-region th{white-space:nowrap}
+
+/* 内容 Tabs */
+.tabs.content-tabs{display:flex;align-items:stretch;gap:4px;min-height:44px;padding:0 8px;margin:0 0 14px;border-bottom:1px solid var(--ds-divider);background:var(--ds-surface);overflow-x:auto;flex-wrap:nowrap}
+.tab.content-tab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:0;background:transparent;color:var(--ds-text-secondary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;transition:none}
+.tab.content-tab:hover{color:var(--ds-text);background:var(--ds-surface-subtle)}
+.tab.content-tab.active{color:var(--ds-text-strong);font-weight:600;background:transparent;border-color:transparent}
+.tab.content-tab.active::after{position:absolute;right:10px;bottom:-1px;left:10px;height:2px;background:var(--ds-primary);content:""}
+.tab-count{display:inline-grid;min-width:20px;height:20px;place-items:center;padding:0 6px;border-radius:999px;background:var(--ds-sunken);color:var(--ds-text-secondary);font-size:12px;line-height:20px}
+.tab.content-tab.active .tab-count{background:var(--ds-primary-soft);color:var(--ds-primary-text)}
+
+/* 列表区组件（沿用原型同名类） */
+.card .list-search{padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--ds-divider)}
+.card .list-toolbar{padding:0;min-height:0;background:transparent;justify-content:flex-start}
+.card .list-pagination{padding:10px 0 0;margin-top:4px;min-height:0;border-top:1px solid var(--ds-divider);justify-content:flex-start}
+.list-pagination button{width:auto;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:4px}
+.card .notice-line{padding:8px 12px;margin:0 0 12px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);font-size:12px}
+
+/* 模态弹框：遮罩 + 居中 + 三段（类名均来自 webd.css） */
+#loginModal,#resetModal{display:block}
+#loginModal.hidden,#resetModal.hidden{display:none!important}
+.list-modal{top:50%;left:50%;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 64px);border-radius:var(--ds-overlay-radius);transform:translate(-50%,-50%)}
+.list-overlay-body label{display:block;margin:10px 0 4px;color:var(--ds-text-secondary);font-size:13px}
+.list-overlay-body p{margin:0 0 8px}
+.list-overlay-footer .row{margin:0}
+.list-close{font-size:18px;line-height:1}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:38px}
+.pw-eye{position:absolute;right:6px;top:50%;height:28px;padding:0 6px;border:0;background:transparent;color:var(--ds-text-secondary);font-size:15px;line-height:1;opacity:.55;transform:translateY(-50%)}
+.pw-eye:hover{opacity:1;background:var(--ds-sunken)}
+.pw-eye.on{opacity:1}
+.pw-wrap input[type="password"]::-ms-reveal,.pw-wrap input[type="password"]::-ms-clear{display:none}
+.pw-result{margin-top:12px;padding:10px;border:1px solid var(--ds-border);border-radius:var(--ds-control-radius);background:var(--ds-primary-soft);color:var(--ds-primary-text);word-break:break-all}
+/* ===== tuoshu.html 业务特有规则 ===== */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld label{font-size:12px;color:var(--ds-text-secondary);font-weight:500}
+.actions{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.warn-txt{color:var(--ds-warning);font-size:12px}
+.summary.metric-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0 0 12px;border:0;background:transparent}
+.summary>span{min-width:0;padding:8px 12px;border:1px solid var(--ds-border);border-radius:var(--ds-radius);background:var(--ds-surface);font-size:13px;color:var(--ds-text-secondary)}
+.summary b{color:var(--ds-text-strong);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.tip{padding:10px 12px;margin-bottom:12px;border:1px solid var(--ds-warning);border-radius:var(--ds-control-radius);background:var(--warn-soft);color:var(--warn);font-size:12.5px;line-height:1.6}
+#denied{display:grid;place-items:center;min-height:240px;padding:40px;text-align:center;color:var(--ds-text-secondary)}
+#denied.hidden{display:none!important}
+#msg{margin-left:6px;font-size:13px;color:var(--ds-text-secondary)}
+#mapBody td,#tbody td{white-space:nowrap}
+
 </style>
 </head>
 <body>
 
-<header>
-  <h1>📄 托书生成</h1>
+<div id="app" class="web-d hidden">
+<aside class="sider">
+  <div class="brand"><span class="brand-mark">Y</span><span class="brand-copy">渝新欧订舱<small>运营后台</small></span></div>
+  <nav class="app-menu" aria-label="业务导航">
+    <a class="menu-leaf level-1" href="./"><span class="menu-label">订舱数据管理</span></a>
+    <a class="menu-leaf level-1" href="/manifest"><span class="menu-label">舱单导入</span></a>
+    <div class="menu-leaf level-1" aria-current="page"><span class="menu-label">托书生成</span></div>
+    <a class="menu-leaf level-1" href="/admin"><span class="menu-label">系统管理</span></a>
+    
+  </nav>
+  <div class="collapse"><span class="collapse-label muted">Web D · 统一视觉</span></div>
+</aside>
+<header class="topbar">
+  <span class="breadcrumb">托书生成 / 出单</span>
+  <span class="who">当前身份：<b id="who">—</b><select id="whoSel" class="hidden"></select></span>
   <a href="./">← 返回订舱系统</a>
-  <span style="margin-left:auto;font-size:13px">当前身份：<b id="who">—</b>
-    <select id="whoSel" class="hidden"></select>
-  </span>
 </header>
+<nav class="system-tabs" aria-label="系统内页签">
+  <div class="tabs-viewport"><div class="tabs-list" role="tablist">
+    <div class="tab-item is-pinned"><span class="system-tab" role="tab" aria-selected="true">托书生成</span></div>
+  </div></div>
+  <div class="tab-tools"><span class="muted">运营后台</span></div>
+</nav>
+<main class="workspace">
+  <div class="page-host">
+    <div class="page-scope">
+      <article class="page-panel">
+        <div class="page-titlebar">
+          <div><h1>托书生成</h1></div>
+          <div class="list-page-actions"><span class="muted">只给选中班列出单</span></div>
+        </div>
+        <div class="page-panel-body">
+          <div class="tabs content-tabs" role="tablist">
+            <span class="tab content-tab active">托书生成</span>
+          </div>
 
 <div id="denied" class="hidden"></div>
 
 <!-- 登录弹层（G3：与 index.html loginModal 等价；未登录访问受保护接口 → 401 → 弹出本层） -->
-<div id="loginModal" class="hidden">
-  <div class="card" style="max-width:420px;margin:80px auto">
-    <h3>渝新欧 · 订舱数据管理 — 请登录</h3>
-    <p class="muted">服务端 session，关闭页面后需重新登录除非勾选记住我</p>
-    <div class="fld"><label>用户名</label><input id="loginUser" type="text" autocomplete="username"></div>
-    <div class="fld"><label>密码</label><input id="loginPass" type="password" autocomplete="current-password"></div>
-    <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
-    <div id="loginErr" class="muted"></div>
-    <div class="actions"><button id="loginGo">登录</button></div>
+<div id="loginModal" class="list-scrim hidden">
+  <div class="list-modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="list-overlay-header"><h2 id="loginTitle">请登录</h2></div>
+    <div class="list-overlay-body">
+      <p class="muted">渝新欧 · 订舱数据管理</p>
+      <div class="fld"><label>用户名</label><input id="loginUser" type="text" autocomplete="username"></div>
+      <div class="fld"><label>密码</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+      <label><input id="loginRemember" type="checkbox" style="width:auto"> 记住我（30 天）</label>
+      <div id="loginErr" class="muted"></div>
+    </div>
+    <div class="list-overlay-footer"><button id="loginGo" class="btn-primary">登录</button></div>
   </div>
 </div>
 
-<main id="app" class="hidden">
-
   <div class="card">
     <h3>生成条件</h3>
-    <div class="form-grid">
+    <div class="list-search"><div class="form-grid">
       <div class="fld">
         <label>发班日期 从</label>
         <input type="date" id="dateFrom">
@@ -118,8 +225,8 @@
           <option value="train_dest">按 班列＋目的站（每份一个目的站）</option>
         </select>
       </div>
-    </div>
-    <div class="actions">
+    </div></div>
+    <div class="actions list-toolbar">
       <button id="btnPreview" class="ghost">① 预检</button>
       <button id="btnGen" disabled>② 生成并下载</button>
       <button id="btnMap" class="ghost" type="button">⚙ 目的站映射维护</button>
@@ -130,10 +237,10 @@
   <div class="card hidden" id="mapCard">
     <h3>目的站 → 英文映射维护</h3>
     <div id="mapUnresolved" class="tip hidden"></div>
-    <table>
+    <div class="list-table-region"><table>
       <thead><tr><th>目的站(中文)</th><th>英文</th><th>国家</th><th>别名(逗号分隔)</th><th></th></tr></thead>
       <tbody id="mapBody"></tbody>
-    </table>
+    </table></div>
     <h3 style="margin-top:14px">新增 / 编辑</h3>
     <div class="form-grid">
       <div class="fld"><label>目的站(中文)*</label><input id="mStation" placeholder="如 圣彼得堡L站"></div>
@@ -149,13 +256,13 @@
 
   <div class="card hidden" id="resultCard">
     <h3>预检结果</h3>
-    <div class="summary">
+    <div class="summary metric-strip">
       <span>将生成 <b id="sumCount">0</b> 份托书</span>
       <span>合计 <b id="sumBoxes">0</b> 箱</span>
       <span class="muted">箱量 = 该班列有效记录行数（已排除退舱）</span>
     </div>
     <div id="warnBox" class="tip hidden"></div>
-    <table>
+    <div class="list-table-region"><table>
       <thead>
         <tr>
           <th style="width:38px"><input type="checkbox" id="checkAll" checked style="width:auto"></th>
@@ -164,10 +271,20 @@
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
-    </table>
+    </table></div>
+      <div class="list-pagination"><span class="muted">仅勾选的班列会出单；未映射目的站请先维护映射。</span></div>
   </div>
 
+        </div>
+      </article>
+    </div>
+  </div>
 </main>
+</div>
+<div class="toast-region" aria-live="polite"></div>
+<!-- 设计系统预留的抽屉容器：本任务无抽屉业务，保持空且隐藏 -->
+<div class="list-drawer hidden" aria-hidden="true"></div>
+
 
 <script src="static/auth_mode.js"></script>
 <script>
@@ -363,8 +480,9 @@ $("tbody").addEventListener("change", e => {
   const i = +sel.dataset.i;
   const g = GROUPS[i];
   g.station_cn = sel.value;
-  const opt = (g.dest_options || []).find(o => o.station === sel.value);
-  if (opt) { g.destination = opt.destination; g.resolved = opt.resolved; }
+  const dest = (g.dest_options || {})[sel.value] || "";   // A1：后端是 {站名: 解析串} 对象，不是数组
+  g.destination = dest;
+  g.resolved = !!dest && !dest.startsWith("未知目的站");
   let w = [];
   if (!g.resolved) w.push("目的站「" + g.station_cn + "」未配置英文映射");
   if ((g.station_options || []).length > 1) w.push("同班列同日期存在多个目的站，已选「" + g.station_cn + "」");

@@ -1161,8 +1161,8 @@ function renderBoard() {
         title: "跳回表格对应行（不改变当前筛选）",
         onclick: (e) => { e.stopPropagation(); jumpToRow(r.id); } }));
       card.appendChild(route);
-      // 箱号（只读显示，不提供编辑）
-      card.appendChild(el("div", { class: "c-line muted", text: "箱号：" + (r["箱号"] || "—") }));
+      // D7：箱号可点击编辑，复用 mkInput -> saveCell 写库路径（原版只读）
+      card.appendChild(el("div", { class: "c-line" }, el("span", { class: "c-label", text: "箱号 " }), mkInput(r, "箱号")));
       // 分组字段（如状态）可直接修改
       card.appendChild(el("div", { class: "c-line" }, el("span", { class: "c-label", text: ((colDef(gf) || {}).label || gf) + " " }), mkInput(r, gf)));
       // 单箱价格 + 算价
@@ -1222,17 +1222,18 @@ function closeTab(id) {
 
 /* ---------- 渲染：统计 ---------- */
 function renderStats() {
-  const rows = DATA.filter(passFilter);
+  const rows = getView();   // D1：与表格可见行一致（含班列类型过滤）
   const box = document.getElementById("stats"); box.innerHTML = "";
   const withPrice = rows.filter((r) => num(r["单箱价格"]) > 0);
   const sum = withPrice.reduce((a, r) => a + num(r["单箱价格"]), 0);
   const avg = withPrice.length ? sum / withPrice.length : 0;
+  // D3 口径：箱量 = 当前视图内「箱号」非空的行数；KPI「记录数」仍为行数。
   const byC = {}, byM = {};
   rows.forEach((r) => {
     const c = r[META.company_field] || "(空)";
-    byC[c] = byC[c] || { n: 0, s: 0 }; byC[c].n++; if (num(r["单箱价格"]) > 0) byC[c].s += num(r["单箱价格"]);
+    byC[c] = byC[c] || { n: 0, s: 0 }; if (String(r["箱号"] || "").trim()) byC[c].n++; if (num(r["单箱价格"]) > 0) byC[c].s += num(r["单箱价格"]);
     const m = String(r["发班时间"] || "").slice(0, 7) || "(空)";
-    byM[m] = byM[m] || { n: 0, s: 0 }; byM[m].n++; if (num(r["单箱价格"]) > 0) byM[m].s += num(r["单箱价格"]);
+    byM[m] = byM[m] || { n: 0, s: 0 }; if (String(r["箱号"] || "").trim()) byM[m].n++; if (num(r["单箱价格"]) > 0) byM[m].s += num(r["单箱价格"]);
   });
   box.appendChild(el("h2", { text: "统计（基于当前筛选结果 · " + rows.length + " 行）" }));
   const kpis = el("div", { class: "kpis" });
@@ -1589,7 +1590,7 @@ function batchPrice() {
 }
 function exportXlsx() {
   const cols = userColumns().map((c) => c.name);
-  const rows = DATA.filter(passFilter);   // 当前筛选条件下的行
+  const rows = getView();   // D2：与表格可见行一致（含班列类型过滤）
   toast("导出中…");
   fetch("api/export", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -1625,21 +1626,23 @@ function openTabPop(existing, evt) {
   const cond = document.getElementById("tabCond"); cond.innerHTML = "";
   const fieldSel = el("select", {});
   META.columns.forEach((c) => fieldSel.appendChild(el("option", { value: c.name, text: c.name })));
-  const valSel = el("select", {});
+  const valSel = el("select", { multiple: "multiple", size: "5" });   // D5：字段值支持多选数组
   function fillVals() { valSel.innerHTML = ""; distinct(fieldSel.value).forEach((v) => valSel.appendChild(el("option", { value: v, text: v }))); }
   fieldSel.onchange = fillVals; fillVals();
   if (existing) {
     const f = Object.keys(existing.filters || {})[0];
-    const v = (existing.filters[f] || [])[0];
-    if (f) { fieldSel.value = f; fillVals(); if (v) valSel.value = v; }
+    const vs = existing.filters[f] || [];
+    if (f) { fieldSel.value = f; fillVals();
+      Array.from(valSel.options).forEach((o) => { o.selected = vs.includes(o.value); }); }
   }
   cond.appendChild(el("label", {}, "字段 ", fieldSel));
   cond.appendChild(el("label", {}, "值 ", valSel));
   pop.classList.remove("hidden");
   document.getElementById("tabSave").onclick = () => {
     const name = document.getElementById("tabName").value.trim() || "未命名";
-    const f = fieldSel.value, v = valSel.value;
-    const filters = { [f]: [v] };
+    const f = fieldSel.value;
+    const vs = Array.from(valSel.selectedOptions || []).map((o) => o.value).filter(Boolean);
+    const filters = vs.length ? { [f]: vs } : {};
     if (existing) { existing.name = name; existing.filters = filters; }
     else STATE.kanban_tabs.push({ id: "t" + Date.now(), name, filters });
     saveStateSoon(); pop.classList.add("hidden"); renderTabs(); renderActive();
@@ -1712,7 +1715,7 @@ function insertRow(position, refId) {
 function deleteRow(id) {
   if (!confirm("确定删除这条记录吗？\n删除后会进入回收站（系统管理 → 回收站），可随时恢复。")) return;
   fetch("api/row/" + id, { method: "DELETE" }).then((r) => r.json()).then((j) => {
-    if (j.ok) { DATA = DATA.filter((x) => x.id !== id); renderAll(); toast("已移入回收站"); }
+    if (j.ok) { pushUndo({ type: "delete", ids: [id] }); DATA = DATA.filter((x) => x.id !== id); renderAll(); toast("已移入回收站"); }
     else toast("删除失败");
   }).catch(() => toast("删除失败(网络)"));
 }
@@ -1721,11 +1724,13 @@ async function deleteRows(ids) {
   if (!ids.length) return;
   if (!confirm(`确定删除选中的 ${ids.length} 条记录吗？\n删除后进入回收站（系统管理 → 回收站），可随时恢复。`)) return;
   let ok = 0, fail = 0;
+  const restoredIds = [];
   await Promise.all(ids.map((id) =>
     fetch("api/row/" + id, { method: "DELETE" })
-      .then((r) => r.json()).then((j) => { if (j.ok) { ok++; DATA = DATA.filter((x) => x.id !== id); } else fail++; })
+      .then((r) => r.json()).then((j) => { if (j.ok) { ok++; restoredIds.push(id); DATA = DATA.filter((x) => x.id !== id); } else fail++; })
       .catch(() => fail++)
   ));
+  if (restoredIds.length) pushUndo({ type: "delete", ids: restoredIds });
   _selectedRowIds.clear();
   renderAll();
   toast(`已移入回收站 ${ok} 条` + (fail ? `，失败 ${fail} 条` : ""));
@@ -2141,8 +2146,17 @@ function undo() {
       } else toast("撤销失败: " + (j.msg || ""));
     }).catch(() => toast("撤销失败(网络)"));
   } else if (op.type === "delete") {
-    // 删除撤销需要后端支持恢复，当前仅提示
-    toast("删除操作无法撤销，请手动重新录入");
+    // D4：走回收站恢复接口真恢复（原版仅 toast 无法恢复）
+    const ids = op.ids || (op.id != null ? [op.id] : []);
+    if (!ids.length) { toast("撤销失败: 缺少记录 id"); return; }
+    Promise.all(ids.map((id) => fetch("api/trash/" + id + "/restore", { method: "POST" })
+      .then((r) => r.json()).then((j) => ({ id, ok: !!j.ok, msg: j.msg || "" }))
+      .catch(() => ({ id, ok: false, msg: "网络错误" }))))
+      .then((rs) => {
+        const bad = rs.filter((x) => !x.ok);
+        if (bad.length) { toast("撤销失败: " + (bad[0].msg || ("记录 " + bad[0].id))); return; }
+        loadRows(true).then(() => { renderAll(); toast("已撤销删除"); });
+      });
   } else {
     toast("已撤销");
   }
@@ -2202,11 +2216,16 @@ function syncMidViewBtn() {
 let _filterSnapshots = {};
 function setTrainType(t) {
   const old = STATE.trainType || "全部";
-  _filterSnapshots[old] = { filters: Object.assign({}, STATE.filters), contains: Object.assign({}, STATE.contains) };
+  // D5：标签筛选也随散舱 / 专列隔离（深拷贝 filters，避免共享引用）
+  const snapTabs = () => (STATE.kanban_tabs || []).map((x) =>
+    Object.assign({}, x, { filters: Object.assign({}, x.filters || {}) }));
+  _filterSnapshots[old] = { filters: Object.assign({}, STATE.filters), contains: Object.assign({}, STATE.contains), tabs: snapTabs() };
   STATE.trainType = t; STATE.page = 0; saveStateSoon();
   const snap = _filterSnapshots[t];
   STATE.filters = snap ? Object.assign({}, snap.filters) : {};
   STATE.contains = snap ? Object.assign({}, snap.contains) : {};
+  STATE.kanban_tabs = snap ? snap.tabs.map((x) => Object.assign({}, x, { filters: Object.assign({}, x.filters || {}) })) : [];
+  if (!STATE.kanban_tabs.some((x) => x.id === STATE.active_tab)) STATE.active_tab = null;
   document.querySelectorAll("#trainTypeSeg .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.type === t));
   syncMidViewBtn();
   if (t === "专列") {
@@ -2586,8 +2605,11 @@ function enterApp() {
     if (loBtn) loBtn.onclick = doLogout;
     const chpwBtn = document.getElementById("chpwBtn");
     if (chpwBtn) {
-      chpwBtn.classList.toggle("hidden", AUTH_MODE !== "auth");
-      chpwBtn.onclick = openChangePw;
+      chpwBtn.classList.remove("hidden");   // D6：非 auth 模式也显示入口，点击给明确说明
+      chpwBtn.onclick = () => {
+        if (AUTH_MODE !== "auth") { toast("当前模式不支持修改密码"); return; }
+        openChangePw();
+      };
     }
     const chpwCancel = document.getElementById("chpwCancel");
     if (chpwCancel) chpwCancel.onclick = closeChangePw;

@@ -151,6 +151,16 @@ def init_db():
                 );
                 CREATE INDEX IF NOT EXISTS idx_alarm_pending_due
                     ON alarm_pending(status, first_failed_at);
+                -- 任务31 / §6：管理端写操作审计（新表，不动既有表/列）
+                CREATE TABLE IF NOT EXISTS mailbot_admin_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    who TEXT NOT NULL DEFAULT '',
+                    "when" TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    target TEXT NOT NULL DEFAULT '',
+                    result TEXT NOT NULL DEFAULT '',
+                    detail TEXT NOT NULL DEFAULT ''
+                );
                 """
             )
             # Migrations for DBs created before these columns existed.
@@ -174,6 +184,52 @@ def init_db():
         finally:
             conn.close()
 
+
+
+# ===== 任务31 / §6：管理端写操作审计 + 受保护的池删除（新表，不动既有表） =====
+def write_admin_audit(who: str, action: str, target: str = "",
+                      result: str = "", detail: str = "") -> bool:
+    """写入 mailbot_admin_audit；任何管理端写操作都必须留痕。"""
+    with _db_lock:
+        conn = _connect()
+        try:
+            conn.execute(
+                'INSERT INTO mailbot_admin_audit(who,"when",action,target,result,detail) '
+                "VALUES(?,datetime('now','localtime'),?,?,?,?)",
+                (str(who or ""), str(action or ""), str(target or ""),
+                 str(result or ""), str(detail or "")),
+            )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
+
+
+def delete_pool_item(message_id: str, row_key: str = "",
+                     confirm_prefix: str = "", operator: str = "") -> bool:
+    """人工删除未发出池条目。🔴 sent 一律拒绝（已发永不重发的依据）。
+
+    二级确认由调用方校验 message_id 前 8 位；这里再做一次服务端守卫，
+    即使绕过前端/接口构造请求也只能删除 unresolved / closed。
+    """
+    if not message_id or len(confirm_prefix or "") < 8:
+        return False
+    full_key = join_key(message_id, row_key)
+    if not full_key.startswith(confirm_prefix[:8]):
+        return False
+    with _db_lock:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT status FROM dedup WHERE message_id = ?", (full_key,)
+            ).fetchone()
+            if row is None or row["status"] == STATUS_SENT:
+                return False
+            conn.execute("DELETE FROM dedup WHERE message_id = ?", (full_key,))
+            conn.commit()
+            return True
+        finally:
+            conn.close()
 
 def try_claim(message_id: str, row_key: str = "", *, account: str = "",
               folder: str = "", uid: int = 0) -> bool:
