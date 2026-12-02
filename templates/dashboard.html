@@ -130,10 +130,23 @@ tbody tr:hover td{background:var(--ds-surface-subtle)}
 <aside class="sider">
   <div class="brand"><span class="brand-mark">W</span><span class="brand-copy">运营工作台<small>全后台页面</small></span></div>
   <nav class="app-menu" aria-label="业务导航">
-    <button class="menu-leaf level-1 has-active" type="button" aria-current="page"><span class="menu-label">工作台</span></button>
-    <a class="menu-leaf level-1" href="/admin#mailbot"><span class="menu-label">邮件待处理</span></a>
-    <a class="menu-leaf level-1" href="/manifest"><span class="menu-label">舱单导入</span></a>
-    <a class="menu-leaf level-1" href="/tuoshu"><span class="menu-label">托书生成</span></a>
+    <a class="menu-leaf level-1 active nav-item" href="/dashboard" data-nav="dashboard" aria-current="page"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="menu-label">工作台</span></a>
+    <a class="menu-leaf level-1 nav-item" href="/admin#mailbot" data-nav="mailbot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg><span class="menu-label">邮件待处理</span></a>
+    <a class="menu-leaf level-1 nav-item" href="/manifest" data-nav="manifest"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17h18M5 17l2-7h10l2 7M9 10V6h6v4"/></svg><span class="menu-label">舱单导入</span></a>
+    <a class="menu-leaf level-1 nav-item" href="/tuoshu" data-nav="tuoshu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></svg><span class="menu-label">托书生成</span></a>
+    <a class="menu-leaf level-1 nav-item" href="/admin#status" data-nav="admin" data-admin-toggle aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="menu-label">系统管理</span><span class="menu-chevron"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    <div class="menu-branch nav-branch" data-sidebar-branch>
+      <div class="menu-children">
+        <a class="menu-leaf level-2 nav-item" href="/admin#status" data-nav="admin-status" data-tab-target="status"><span class="menu-label">服务状态</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#logs" data-nav="admin-logs" data-tab-target="logs"><span class="menu-label">转发日志</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#config" data-nav="admin-config" data-tab-target="config"><span class="menu-label">配置管理</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#price" data-nav="admin-price" data-tab-target="price"><span class="menu-label">价格维护</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#options" data-nav="admin-options" data-tab-target="options"><span class="menu-label">选项维护</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#trash" data-nav="admin-trash" data-tab-target="trash"><span class="menu-label">回收站</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#users" data-nav="admin-users" data-tab-target="users"><span class="menu-label">用户管理</span></a>
+        <a class="menu-leaf level-2 nav-item" href="/admin#mailbot" data-nav="admin-mailbot" data-tab-target="mailbot"><span class="menu-label">邮件待处理</span></a>
+      </div>
+    </div>
   </nav>
   <div class="collapse"><span class="collapse-label muted">Web D · 统一视觉</span></div>
 </aside>
@@ -154,7 +167,7 @@ tbody tr:hover td{background:var(--ds-surface-subtle)}
           <div class="list-page-actions"><span class="muted">队列 · 班列 · 今日转发</span></div>
         </div>
         <div class="page-panel-body">
-          <div class="metric-strip">
+          <div class="metric-strip four">
             <div class="metric-card"><div class="metric-label">待处理邮件</div><div class="metric-value"><span id="mPending">–</span> <small>封</small></div><div class="metric-note">错误队列 + 人工处理</div></div>
             <div class="metric-card"><div class="metric-label">未发出池</div><div class="metric-value"><span id="mPool">–</span> <small>封</small></div><div class="metric-note">每 5 分钟自动重判</div></div>
             <div class="metric-card"><div class="metric-label">未发运班列</div><div class="metric-value"><span id="mTrains">–</span> <small>趟</small></div><div class="metric-note">按人工状态优先</div></div>
@@ -230,6 +243,58 @@ _origFetch("api/auth_meta", { credentials:"same-origin" }).then(r => r.json()).t
   if (AUTH_MODE === "shadow" && document.getElementById("whoSel")) fillWhoSel();
   load();
 }).catch(() => { applyAuthMode({mode:"auth"}); load(); });
+</script>
+
+<script>
+/* 任务35：侧栏折叠/高亮 + /admin#tab 锚点切换（静态 HTML 侧栏，不用 JS 生成 DOM） */
+(function () {
+  var root = document.querySelector('.sider');
+  if (!root) return;
+  var adminLink = root.querySelector('[data-admin-toggle]');
+  var branch = root.querySelector('[data-sidebar-branch]');
+  if (adminLink && branch) {
+    adminLink.addEventListener('click', function (ev) {
+      var opened = branch.classList.contains('is-open');
+      if (opened) {
+        ev.preventDefault();
+        branch.classList.remove('is-open', 'has-active');
+        adminLink.setAttribute('aria-expanded', 'false');
+      } else {
+        branch.classList.add('is-open', 'has-active');
+        adminLink.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+  function mark(link) {
+    root.querySelectorAll('[aria-current="page"]').forEach(function (el) {
+      el.removeAttribute('aria-current');
+      el.classList.remove('active');
+    });
+    if (link) { link.setAttribute('aria-current', 'page'); link.classList.add('active'); }
+  }
+  function syncSidebar() {
+    var path = (location.pathname || '/').replace(/\/+$/, '') || '/';
+    var isAdmin = path === '/admin';
+    if (isAdmin) {
+      var tabs = ['status','logs','config','price','options','trash','users','mailbot'];
+      var hash = (location.hash || '').replace(/^#/, '');
+      var key = tabs.indexOf(hash) >= 0 ? hash : 'status';
+      if (branch) branch.classList.add('is-open', 'has-active');
+      if (adminLink) adminLink.setAttribute('aria-expanded', 'true');
+      mark(root.querySelector('a[data-tab-target="' + key + '"]'));
+      var tab = document.querySelector('.tab[data-tab="' + key + '"]');
+      if (tab && !tab.classList.contains('hidden')) tab.click();
+    } else if (path === '/dashboard' || path === '/manifest' || path === '/tuoshu') {
+      var nav = path.slice(1);
+      if (branch) branch.classList.remove('is-open', 'has-active');
+      if (adminLink) adminLink.setAttribute('aria-expanded', 'false');
+      mark(root.querySelector('a.menu-leaf.level-1[data-nav="' + nav + '"]'));
+    }
+  }
+  window.addEventListener('hashchange', syncSidebar);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncSidebar);
+  else syncSidebar();
+})();
 </script>
 </body>
 </html>
