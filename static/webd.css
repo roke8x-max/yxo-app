@@ -44,3 +44,15 @@
     .toast-region{position:fixed;z-index:160;top:16px;left:50%;transform:translateX(-50%);display:grid;gap:8px;pointer-events:none}.toast{display:flex;align-items:center;gap:8px;min-width:260px;padding:10px 14px;border:1px solid var(--ds-border);border-radius:var(--ds-overlay-radius);background:var(--ds-surface);box-shadow:var(--ds-shadow-floating);color:var(--ds-text);font-size:14px}.toast i{width:8px;height:8px;border-radius:50%;background:var(--ds-success)}
     @media(max-width:1100px){.list-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.list-search-actions{justify-content:flex-end}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* ===== 任务35：侧栏锚点与内容区对齐（只补样式，不改任何 --ds-* Token 值） ===== */
+.sider a.menu-leaf,.sider a.menu-node{text-decoration:none;color:var(--ds-text-secondary)}
+.sider a.menu-leaf:hover,.sider a.menu-node:hover{color:var(--ds-text)}
+.sider a.menu-leaf[aria-current="page"]{background:var(--ds-primary-soft);color:var(--ds-primary-text);font-weight:500;box-shadow:inset 3px 0 0 var(--ds-primary)}
+.sider a.menu-leaf[data-admin-toggle] .menu-chevron{display:inline-flex;margin-left:auto}
+.sider a.menu-leaf[data-admin-toggle][aria-expanded="true"] .menu-chevron{transform:rotate(90deg)}
+.sider .menu-branch.has-active>a.menu-leaf{color:var(--ds-primary-text)}
+.sider .menu-branch .menu-leaf.level-2{height:34px;padding-left:30px;font-size:13px}
+.rate-actions{display:inline-flex;gap:8px;margin-left:auto;justify-content:flex-end}
+.metric-strip.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.page-panel-body.list-page-body{padding:0}
