@@ -873,7 +873,10 @@ class TestSweepReplay:
 
 
 class TestIdleTopology:
-    """轮询拓扑：恒 12 条（3 组 x 4 账号），每轮遍历组内所有文件夹，从不调用 idle*。"""
+    """轮询拓扑：组数×账号数条（任务25 由 3 组变 4 组），每轮遍历组内所有文件夹，从不调用 idle*。
+
+    断言动态推导，不写死 12；任务25 新增 group4「放还箱」后为 16。
+    """
 
     def _proc4(self):
         proc = Mock()
@@ -892,15 +895,15 @@ class TestIdleTopology:
         with patch.object(serve_mod, "Poller") as mock_poller:
             serve_mod.start_pollers(proc, poll_secs=30)
             try:
-                assert mock_poller.call_count == 3 * 4
+                assert mock_poller.call_count == len(IDLE_GROUPS) * len(proc.accounts)
                 for call in mock_poller.call_args_list:
                     folders = call.kwargs["folders"]
                     # 每个 Poller 的 folders 长度按 IDLE_GROUPS 为 2 或 1
                     assert len(folders) in (1, 2)
                     assert call.kwargs["poll_secs"] == 30
-                # 组内文件夹总数仍为 5
+                # 组内文件夹总数：任务25 加 group4「放还箱」后为 6（原 5 + 1）
                 total = sum(len(g["folders"]) for g in IDLE_GROUPS.values())
-                assert total == 5
+                assert total == 6
             finally:
                 serve_mod.stop_pollers()
 

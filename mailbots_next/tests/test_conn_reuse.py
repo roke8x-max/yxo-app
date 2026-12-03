@@ -238,10 +238,14 @@ def test_run_once_processes_and_closes_without_thread(tmp_path):
 
 
 def test_serve_poll_once_runs_all_and_exits(tmp_path, monkeypatch):
-    """T5-2 serve.poll_once：12 条全跑一轮即退，线程数不变，发现的邮件被处理。"""
+    """T5-2 serve.poll_once：全部组×账号条数跑一轮即退，线程数不变，发现的邮件被处理。
+
+    任务25 新增 group4「放还箱」⇒ 由 3 组变 4 组；断言动态推导不写死。
+    """
     import threading
     import mailbots_next.serve as serve_mod
     import mailbots_next.core.ingest as ingest_mod
+    from mailbots_next.config import IDLE_GROUPS
     monkeypatch.setattr(ingest_mod, "IMAP_STATE_PATH", tmp_path / "imap_state.json")
     proc = Mock()
     proc.accounts = {a: "p" for a in
@@ -251,13 +255,15 @@ def test_serve_poll_once_runs_all_and_exits(tmp_path, monkeypatch):
     before = threading.active_count()
     with patch.object(serve_mod.Poller, "_connect", return_value=conn):
         stats = serve_mod.poll_once(proc, poll_secs=30)
-    assert stats["pollers"] == 12
+    n_pollers = len(IDLE_GROUPS) * len(proc.accounts)
+    n_keys = sum(len(g["folders"]) for g in IDLE_GROUPS.values()) * len(proc.accounts)
+    assert stats["pollers"] == n_pollers
     assert threading.active_count() == before
-    # 12 条 Poller 共覆盖 5 文件夹 ×4 账号 = 20 个 (account,folder) 键，每键发现 1 封
-    assert proc.process_email.call_count == 20
+    # 每条 Poller 覆盖本组全部文件夹 ×所有账号 = n_keys 个 (account,folder) 键，每键发现 1 封
+    assert proc.process_email.call_count == n_keys
     import json
     saved = json.loads((tmp_path / "imap_state.json").read_text(encoding="utf-8"))
-    assert len(saved) == 20  # 20 个键各推进了自己的水位
+    assert len(saved) == n_keys  # 每个键各推进了自己的水位
 
 
 def test_no_ingest_manager_and_folder_groups_renamed():
@@ -265,8 +271,8 @@ def test_no_ingest_manager_and_folder_groups_renamed():
     注：断言用拼接写法，避免本测试文件自身含有被 grep 的字面量。"""
     import mailbots_next.core.ingest as ingest_mod
     assert getattr(ingest_mod, "Ingest" + "Manager", None) is None
-    from mailbots_next.config import get_folder_groups
-    assert len(get_folder_groups()) == 3
+    from mailbots_next.config import IDLE_GROUPS, get_folder_groups
+    assert len(get_folder_groups()) == len(IDLE_GROUPS)
     cfg = __import__("mailbots_next.config", fromlist=["x"])
     assert getattr(cfg, "get_idle_" + "groups", None) is None
     prov = __import__("mailbots_next.config.provider", fromlist=["x"])
