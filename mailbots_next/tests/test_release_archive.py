@@ -564,8 +564,13 @@ def test_18_copy_without_uidvalidity_writes_failed_copy(env):
 
 
 def test_19_group_covered_is_archived_too(monkeypatch):
-    """#19 group-covered 也归档：detail 有两个值表示"已发出"。"""
+    """#19 group-covered 也归档：detail 有两个值表示"已发出"。
+
+    release 暂不归档，本用例临时恢复映射只为验证机制。
+    """
     from mailbots_next import serve
+
+    monkeypatch.setattr(archive, "TARGET_BY_TYPE", {"release": RELEASE})
 
     calls = []
     monkeypatch.setattr(serve, "execute_action", lambda *a, **k: (True, "group-covered"))
@@ -658,8 +663,13 @@ def test_23_recovered_without_uidvalidity(env):
     assert env.srv.copy_calls == []
 
 
-def test_24_batch_logs_in_once(env):
-    """#24 批量归档只登录一次：55 条 item → login 只被调 1 次（不是 55 次）。"""
+def test_24_batch_logs_in_once(env, monkeypatch):
+    """#24 批量归档只登录一次：55 条 item → login 只被调 1 次（不是 55 次）。
+
+    release 暂不归档，本用例临时恢复映射只为验证机制。
+    """
+    monkeypatch.setattr(archive, "TARGET_BY_TYPE", {"release": RELEASE})
+
     n = 55
     items = [{"account": ACCT, "folder": SRC, "uid": 1000 + i,
               "message_id": f"<m{i}@test>", "id": i} for i in range(n)]

@@ -534,9 +534,13 @@ def test_data_dir_autocreate(tmp_path, monkeypatch):
 
 
 def test_poll_secs_failsafe_and_topology_count():
-    """Step 1.2/1.4/1.0：poll_secs fail-safe + 恒 12 条。"""
+    """Step 1.2/1.4/1.0：poll_secs fail-safe + Poller 数 = 组数 × 账号数。
+
+    洋 2026-11-20 新增 group4 ⇒ 由 3 组变 4 组（16 条）；断言动态推导不写死。
+    """
     from mailbots_next.core.ingest import Poller
     import mailbots_next.serve as serve_mod
+    from mailbots_next.config.settings import IDLE_GROUPS
     assert Poller(account="a", password="p", folders=[], on_raw=Mock(),
                   state_path=":memory:", poll_secs=0).poll_secs == 30
     assert Poller(account="a", password="p", folders=[], on_raw=Mock(),
@@ -548,7 +552,7 @@ def test_poll_secs_failsafe_and_topology_count():
     with patch.object(serve_mod, "Poller") as mock_p:
         serve_mod.start_pollers(proc, poll_secs=0)
         try:
-            assert mock_p.call_count == 12
+            assert mock_p.call_count == len(IDLE_GROUPS) * len(proc.accounts)
         finally:
             serve_mod.stop_pollers()
 

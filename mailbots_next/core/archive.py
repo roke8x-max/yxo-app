@@ -72,12 +72,13 @@ ST_SKIPPED = "skipped"
 # 把它们放进幂等集合，用户即使重放邮件也永远修不好归档失败。
 _DONE_STATES = (ST_COPIED, ST_VERIFIED, ST_DELETED)
 
-# 目标夹映射：本期只归档放箱令 / 还箱令（其它 5 类不改拓扑，返回 None 即跳过）
-TARGET_BY_TYPE = {
-    "release": "放箱令",
-    "release_cancel": "放箱令",
-    "retbox": "还箱令",
-}
+# 目标夹映射 —— 洋 2026-11-20 决定：放箱令 / 取消放箱令 / 还箱令**暂不启用归档**。
+# 「放还箱」只作收信夹（见 settings.IDLE_GROUPS 的 group4），不复制不删源。
+# serve.py:848（新基线 4b47f60）取不到映射 → target_folder 为 None → 归档整段跳过。
+# 🔴 不要把值改成「放还箱」：那样源夹=目标夹，purge_verified 会在同一夹内
+#   "核对副本存在"然后删源，等于自我核对、把正本当副本删掉。
+# 将来要恢复归档：把下面三行放回即可（注意目标夹必须 ≠ 收信夹「放还箱」）。
+TARGET_BY_TYPE = {}
 
 # 只允许自动建这 8 个固定名字。第 8 个「自动化」是收信夹本身（被删了要能建回来）。
 _AUTO_CREATE = {"放箱令", "还箱令", "DSK", "ATB", "运单草单", "运单号", "Tracing", "自动化"}

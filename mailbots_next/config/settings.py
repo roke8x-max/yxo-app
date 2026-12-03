@@ -205,6 +205,16 @@ IDLE_GROUPS = {
         "folder_utf7": ["Tracing"],
         "types": ["tracing"],
     },
+    # 洋 2026-11-20：放箱令 / 取消放箱令 / 还箱令的**收信夹**统一为「放还箱」。
+    # 三类邮件由人工/规则投进本夹，靠内容（发件人白名单 + 主题）认类型，不靠夹名。
+    # 暂不归档（archive.TARGET_BY_TYPE 里三类已停用）；enabled 仍为 False ⇒
+    # 识别后跳过，不转发、不标已读、邮件留在原夹。上线前须人工建「放还箱」夹。
+    # folder_utf7 由 _utf7_encode("放还箱") 算出：&ZT6P2Hux-。
+    "group4_release_retbox": {
+        "folders": ["放还箱"],
+        "folder_utf7": ["&ZT6P2Hux-"],
+        "types": ["release", "release_cancel", "retbox"],
+    },
 }
 
 RESPONSIBLE_COMPANY_COL = "开票子公司名称"
