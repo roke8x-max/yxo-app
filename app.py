@@ -15,6 +15,7 @@ import re
 import json
 import sqlite3
 import socket
+import threading
 from datetime import datetime
 
 from flask import Flask, request, jsonify, render_template, send_file, g
@@ -22,6 +23,7 @@ from flask import Flask, request, jsonify, render_template, send_file, g
 import config
 from import_excel import run_import
 from admin_api import admin_bp
+import admin_api as _admin_api
 from data import records_dao
 import uuid
 import traceback
@@ -36,6 +38,87 @@ DB = config.DB_PATH
 
 app = Flask(__name__)
 app.register_blueprint(admin_bp)   # 管理页（仅毛骁洋）：/admin + /api/admin/*
+
+# ---------------------------------------------------------------- 任务38 / commit C：网页读降级
+_SUMMARY_OVERVIEW_CACHE = {"value": None, "stale": False}
+
+
+def _safe_read(fn, *args, _timeout=3.0, _fallback=None, _stale_flag=None, **kwargs):
+    """网页线程读 mailbots_next：超时/异常返回旧快照，标 stale，绝不空结果。
+
+    🔴 禁止 with ThreadPoolExecutor：__exit__ 的 shutdown(wait=True) 会让超时失效。
+    daemon 线程 + Event.wait 才是真超时；冷启动无旧快照时由调用方返回结构化降级体。
+    """
+    done = threading.Event()
+    box = {"value": None, "err": None}
+
+    def _work():
+        try:
+            box["value"] = fn(*args, **kwargs)
+        except Exception as e:
+            box["err"] = e
+        finally:
+            done.set()
+
+    threading.Thread(target=_work, daemon=True, name="safe-read-guard").start()
+    if not done.wait(timeout=_timeout):
+        app.logger.warning("_safe_read timed out after %.1fs -> stale snapshot; stale=true", _timeout)
+        if _stale_flag is not None:
+            _stale_flag["stale"] = True
+        return _fallback
+    if box["err"] is not None:
+        app.logger.warning("_safe_read failed: %s -> stale snapshot; stale=true", box["err"])
+        if _stale_flag is not None:
+            _stale_flag["stale"] = True
+        return _fallback
+    if _stale_flag is not None:
+        _stale_flag["stale"] = False
+    return box["value"]
+
+
+def _safe_mail_overview():
+    """dashboard/summary 的唯一 overview 读口：新数据清 stale，超时回上次成功快照。"""
+    flag = {"stale": False}
+    value = _safe_read(_mail_overview_real, _timeout=3.0,
+                       _fallback=_SUMMARY_OVERVIEW_CACHE["value"], _stale_flag=flag)
+    if value is None:
+        # 冷启动：首次调用就超时/异常，没有任何旧快照可退。
+        _SUMMARY_OVERVIEW_CACHE["stale"] = True
+        return {"ok": False, "msg": "服务冷启动，数据暂不可用",
+                "stale": True, "cold_start": True}
+    if not flag["stale"] and isinstance(value, dict) and value.get("ok"):
+        _SUMMARY_OVERVIEW_CACHE["value"] = dict(value)
+        _SUMMARY_OVERVIEW_CACHE["stale"] = False
+        value.pop("stale", None)
+        return value
+    _SUMMARY_OVERVIEW_CACHE["stale"] = True
+    if isinstance(value, dict):
+        stale = dict(value)
+        stale["stale"] = True
+        return stale
+    return value
+
+
+_mail_overview_real = _admin_api._mail_overview
+_admin_api._mail_overview = _safe_mail_overview
+
+# 路由本身只挑若干字段返回，故在 view_functions 层把 stale 标记透出给前端。
+_dashboard_summary_view = app.view_functions.get("admin.api_dashboard_summary")
+if _dashboard_summary_view is not None:
+    def _dashboard_summary_with_stale(*args, **kwargs):
+        resp = _dashboard_summary_view(*args, **kwargs)
+        if not _SUMMARY_OVERVIEW_CACHE.get("stale"):
+            return resp
+        try:
+            payload = resp.get_json(silent=True)
+            if isinstance(payload, dict) and "stale" not in payload:
+                payload["stale"] = True
+                return jsonify(payload), resp.status_code
+        except Exception:
+            pass
+        return resp
+
+    app.view_functions["admin.api_dashboard_summary"] = _dashboard_summary_with_stale
 
 # ====================== 统一错误处理（Phase 0 · 2026-09-07） ======================
 # 设计见 docs/superpowers/specs/2026-09-06-unified-error-handling.md

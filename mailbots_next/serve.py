@@ -131,6 +131,44 @@ from mailbots_next.config.settings import (
 
 _log = EmailLogger("mailbots_next.serve")
 
+# ---------------------------------------------------------------- 任务38 / commit C：非阻塞刷新
+def _safe_force_refresh(timeout: float = 3.0) -> bool:
+    """在 daemon 线程里 force_refresh，超时即放弃，绝不阻塞调用方。
+
+    sqlite3.connect(timeout=) 与 ThreadPoolExecutor 都管不到网络盘 conn.close() 挂起，
+    必须用 daemon 线程 + Event.wait 外层超时。后台线程若最终挂住，持锁时间受 commit D
+    的 _yxo_lock.acquire(timeout=3) 约束 → 其他请求最多降级 3 秒，不会全站卡死。
+    """
+    done = threading.Event()
+    result = {"ok": False}
+
+    def _work():
+        try:
+            get_records_provider().force_refresh()
+            result["ok"] = True
+        except Exception as e:
+            _log.warning(f"force_refresh thread failed: {type(e).__name__}: {e}")
+        finally:
+            done.set()
+
+    threading.Thread(target=_work, daemon=True, name="force-refresh-guard").start()
+    if not done.wait(timeout=timeout):
+        _log.warning(f"force_refresh timed out after {timeout:.1f}s -> using stale snapshot; stale=true")
+        return False
+    return result["ok"]
+
+# ---------------------------------------------------------------- 任务38 / commit D：启动路径校验
+def _check_yxo_db_path():
+    """启动必经点留痕：本地 info，UNC error；不强行改显式配置，只告警。"""
+    p = str(config.YXO_DB_PATH)
+    if p.startswith("\\\\") or p.startswith("//"):
+        _log.error(f"YXO_DB_PATH is UNC network path: {p} — this can hang SQLite close and stall the whole site")
+    else:
+        _log.info(f"YXO_DB_PATH = {p} (local)")
+
+
+_check_yxo_db_path()
+
 _shutdown_event = threading.Event()
 _pollers: List[Poller] = []
 _inbound_server: Optional[HTTPServer] = None
@@ -1356,7 +1394,8 @@ def _forward_error(data):
     if not claim_manual_forward(error_id):
         return 404, "Already being processed"
     try:
-        get_records_provider().force_refresh()
+        # 任务38：手动转发前不再同步 force_refresh（网络盘 close 可无限挂起并占住全局锁）。
+        # 用现有快照即可；需要新鲜数据时由 repool 脏标记让机器人线程自行刷新。
         processor = new_processor(snapshot())
         raw_bytes = bytes.fromhex(target["raw_hex"]) if target["raw_hex"] else b""
         if not raw_bytes:
@@ -1697,8 +1736,9 @@ def mark_repool_requested(now: Optional[datetime] = None) -> bool:
         _write_json_atomic(REPOOL_REQUEST_PATH, {
             "requested_at": (now or datetime.now()).isoformat(timespec="seconds"),
         })
-        # 需求3：舱单导入提交 = 显式刷新事件，导入后的新数据立刻对判定链可见。
-        get_records_provider().force_refresh()
+        # 任务38：不在网页请求线程同步刷新——force_refresh 会读网络盘 SQLite，
+        # conn.close() 可能无限挂起并占住全局锁，拖垮全站（504 根因）。
+        # 只写脏标记，由机器人轮询线程 repool_once() 消费后自行刷新。
         return True
     except Exception as e:
         _log.warning(f"repool request marker failed: {type(e).__name__}: {e}")
@@ -1965,9 +2005,9 @@ def repool_once(processor=None) -> dict:
     if not (requested or daily):
         return stats
 
-    # 需求3：repool requested 事件也显式刷新一次（导入提交点可能未落库完成时已触发）。
+    # 任务38：机器人轮询线程里刷新，但必须非阻塞——web 请求线程绝不走到这里。
     if requested:
-        get_records_provider().force_refresh()
+        _safe_force_refresh()
     if processor is None:
         processor = new_processor(snapshot())
     try:
@@ -2045,8 +2085,8 @@ def pool_cli(pool_args, row_key: str = "", operator: str = "cli") -> int:
             print(f"reopen 失败（键不存在）：{message_id} | row_key={row_key or '-'}")
             return 1
         print(f"已 reopen：{message_id} | row_key={row_key or '-'} → unresolved")
-        # 手动重判前显式刷新（需求3 事件触发点）。
-        get_records_provider().force_refresh()
+        # 任务38：CLI 也加守护超时，避免网络盘 close 挂死把命令行钉住。
+        _safe_force_refresh()
         processor = new_processor(snapshot())
         stats = repool_key(processor, message_id, row_key)
         print(f"重判完成：{stats}")
