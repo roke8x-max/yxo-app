@@ -157,6 +157,18 @@ def _safe_force_refresh(timeout: float = 3.0) -> bool:
         return False
     return result["ok"]
 
+# ---------------------------------------------------------------- 任务38 / commit D：启动路径校验
+def _check_yxo_db_path():
+    """启动必经点留痕：本地 info，UNC error；不强行改显式配置，只告警。"""
+    p = str(config.YXO_DB_PATH)
+    if p.startswith("\\\\") or p.startswith("//"):
+        _log.error(f"YXO_DB_PATH is UNC network path: {p} — this can hang SQLite close and stall the whole site")
+    else:
+        _log.info(f"YXO_DB_PATH = {p} (local)")
+
+
+_check_yxo_db_path()
+
 _shutdown_event = threading.Event()
 _pollers: List[Poller] = []
 _inbound_server: Optional[HTTPServer] = None

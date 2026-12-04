@@ -13,6 +13,8 @@ from .log import get_logger
 _log = get_logger(__name__)
 _yxo_lock = threading.Lock()
 _bot_config_lock = threading.Lock()
+# 任务38 / commit D：最近一次成功读到的 records；锁超时降级返回它（绝不返回空）。
+_LAST_GOOD_RECORDS: List[Dict[str, Any]] = []
 
 
 # ==================== 负责人映射的单一真相源（任务 21）====================
@@ -122,28 +124,35 @@ def init_bot_config_db():
 
 
 def load_records(active_only: bool = True) -> List[Dict[str, Any]]:
-    with _yxo_lock:
+    global _LAST_GOOD_RECORDS
+    if not _yxo_lock.acquire(timeout=3.0):
+        _log.warning(f"load_records: lock timeout -> stale snapshot ({len(_LAST_GOOD_RECORDS)} rows); stale=true")
+        return list(_LAST_GOOD_RECORDS)
+    conn = None
+    try:
         conn = get_yxo_connection(readonly=True)
-        try:
-            where = ""
-            if active_only:
-                where = "WHERE 状态 <> '退舱' AND COALESCE(is_deleted, 0) = 0"
-            rows = conn.execute(
-                f"""
-                SELECT id, 客户编码, 箱号, 班列号, 目的站, 开票子公司名称, 本地货源公司, 状态, is_deleted, dsk, ATB, 班列类型
-                FROM records
-                {where}
-                """
-            ).fetchall()
-            result = []
-            for r in rows:
-                d = dict(r)
-                company = d.get(RESPONSIBLE_COMPANY_COL, "")
-                d["company"] = COMPANY_ALIAS.get(company, company)
-                result.append(d)
-            return result
-        finally:
-            conn.close()
+        where = ""
+        if active_only:
+            where = "WHERE 状态 <> '退舱' AND COALESCE(is_deleted, 0) = 0"
+        rows = conn.execute(
+            f"""
+            SELECT id, 客户编码, 箱号, 班列号, 目的站, 开票子公司名称, 本地货源公司, 状态, is_deleted, dsk, ATB, 班列类型
+            FROM records
+            {where}
+            """
+        ).fetchall()
+        result = []
+        for r in rows:
+            d = dict(r)
+            company = d.get(RESPONSIBLE_COMPANY_COL, "")
+            d["company"] = COMPANY_ALIAS.get(company, company)
+            result.append(d)
+        _LAST_GOOD_RECORDS = list(result)
+        return result
+    finally:
+        _yxo_lock.release()              # ① 先放锁
+        if conn is not None:
+            conn.close()                 # ② 锁外 close：网络盘挂起也不占锁
 
 
 def get_responsible_person(company: str) -> Optional[str]:
@@ -216,16 +225,21 @@ def write_dsk_timestamp(box_no: str, field: str, timestamp: str) -> bool:
     # caller forgets the act-layer gate.
     if not config.is_live():
         return False
-    with _yxo_lock:
+    if not _yxo_lock.acquire(timeout=3.0):
+        _log.warning("write_dsk_timestamp: lock timeout -> skip write")
+        return False
+    conn = None
+    try:
         conn = get_yxo_connection(readonly=False)
-        try:
-            cursor = conn.execute(
-                f"UPDATE records SET {field}=? WHERE 箱号=? AND 状态 <> '退舱' AND COALESCE(is_deleted, 0) = 0",
-                (timestamp, box_no),
-            )
-            conn.commit()
-            return cursor.rowcount > 0
-        finally:
+        cursor = conn.execute(
+            f"UPDATE records SET {field}=? WHERE 箱号=? AND 状态 <> '退舱' AND COALESCE(is_deleted, 0) = 0",
+            (timestamp, box_no),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        _yxo_lock.release()
+        if conn is not None:
             conn.close()
 
 
@@ -240,20 +254,25 @@ def write_tracing_log(
 ) -> bool:
     if not config.is_live():
         return False
-    with _yxo_lock:
+    if not _yxo_lock.acquire(timeout=3.0):
+        _log.warning("write_tracing_log: lock timeout -> skip write")
+        return False
+    conn = None
+    try:
         conn = get_yxo_connection(readonly=False)
-        try:
-            conn.execute(
-                """INSERT OR IGNORE INTO tracing_log
+        conn.execute(
+            """INSERT OR IGNORE INTO tracing_log
                    (log_id, train_no, company, mail_msg_id, forward_detail, log_date, train_key)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (log_id, train_no, company, mail_msg_id, forward_detail, log_date, train_key),
-            )
-            conn.commit()
-            return True
-        except Exception:
-            return False
-        finally:
+            (log_id, train_no, company, mail_msg_id, forward_detail, log_date, train_key),
+        )
+        conn.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        _yxo_lock.release()
+        if conn is not None:
             conn.close()
 
 
@@ -267,22 +286,27 @@ def write_tracing_snapshot(
 ) -> bool:
     if not config.is_live():
         return False
-    with _yxo_lock:
+    if not _yxo_lock.acquire(timeout=3.0):
+        _log.warning("write_tracing_snapshot: lock timeout -> skip write")
+        return False
+    conn = None
+    try:
         conn = get_yxo_connection(readonly=False)
-        try:
-            conn.execute(
-                """INSERT INTO tracing_snapshot(train_key, box_no, node, status, event_time, source)
+        conn.execute(
+            """INSERT INTO tracing_snapshot(train_key, box_no, node, status, event_time, source)
                    SELECT ?,?,?,?,?,?
                    WHERE NOT EXISTS (
                        SELECT 1 FROM tracing_snapshot
                        WHERE train_key=? AND event_time=? AND source=?)""",
-                (train_key, box_no, node, status, event_time, source, train_key, event_time, source),
-            )
-            conn.commit()
-            return True
-        except Exception:
-            return False
-        finally:
+            (train_key, box_no, node, status, event_time, source, train_key, event_time, source),
+        )
+        conn.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        _yxo_lock.release()
+        if conn is not None:
             conn.close()
 
 
