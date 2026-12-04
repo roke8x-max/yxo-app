@@ -161,6 +161,7 @@ ROUTE_PERMISSIONS = {
     ("GET",  "/api/admin/users"):                 "user:manage",
     ("POST", "/api/admin/users/reset_password"):  "user:manage",
     ("POST", "/api/admin/users/set_disabled"):    "user:manage",
+    ("POST", "/api/admin/users/unlock"):       "user:manage",
     # 任务31 / §6-§9：邮件待处理代理 + 工作台（新路由必须登记）
     ("GET", "/api/mailbot/pool"):      "mailbot:manage",
     ("GET", "/api/mailbot/errors"):    "mailbot:manage",

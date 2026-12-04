@@ -133,6 +133,20 @@ def clear_attempt(username, ip):
         conn.close()
 
 
+def clear_all_attempts(username):
+    """按用户名清掉所有 IP 的登录失败/锁定记录（后台解锁用）。
+
+    锁定是按 (username, ip) 多条存的；管理员视角只有用户名，
+    一次解锁应清全部 IP，而不是只清某一条。
+    """
+    conn = connect()
+    try:
+        conn.execute("DELETE FROM auth_login_attempts WHERE username=?", (username,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 # ---------------- audit ----------------
 
 def write_audit(ts, username, ip, req_id, event, target, detail):

@@ -1119,6 +1119,7 @@ function renderUsers(users) {
       <td class="muted">${esc(u.created_at || "—")}</td>
       <td>
         <button class="ghost" data-act="reset" data-user="${esc(u.username)}">重置密码</button>
+        <button class="ghost" data-act="unlock" data-user="${esc(u.username)}">解锁</button>
         <button class="${disabled ? "ghost" : "danger"}" data-act="toggle"
                 data-user="${esc(u.username)}" data-disabled="${disabled ? 1 : 0}"
                 ${self && !disabled ? "disabled" : ""}>${disabled ? "启用" : "停用"}</button>
@@ -1132,6 +1133,7 @@ function renderUsers(users) {
     btn.addEventListener("click", () => {
       const name = btn.dataset.user;
       if (btn.dataset.act === "reset") openResetPw(name);
+      else if (btn.dataset.act === "unlock") unlockUser(name);
       else toggleUserDisabled(name, btn.dataset.disabled !== "1");
     });
   });
@@ -1257,6 +1259,17 @@ function resetDone() {
     alert("密码已重置，请用新密码重新登录");
     showLoginModal("密码已重置，请用新密码重新登录");
   }
+}
+
+function unlockUser(username) {
+  if (!confirm("确认解除「" + username + "」的登录锁定？")) return;
+  api("api/admin/users/unlock", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: username }),
+  }).then((j) => {
+    if (!j.ok) alert("操作失败：" + (j.msg || ""));
+    else { alert("已解锁「" + username + "」"); loadUsers(); }
+  }).catch(() => alert("操作失败（网络）"));
 }
 
 function toggleUserDisabled(username, disabled) {
