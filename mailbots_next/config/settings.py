@@ -6,7 +6,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 LOGS_DIR = Path(os.environ.get("LOGS_DIR", str(BASE_DIR / "logs")))
 
-YXO_DB_PATH = os.environ.get("YXO_DB_PATH", r"\\10.0.199.184\yxo_data\yxo_app\data\yxo.db")
+_DEFAULT_YXO_DB = os.path.join(
+    os.environ.get("SystemDrive", "D:") + os.sep, "YXO_DATA", "yxo_app", "data", "yxo.db"
+)
+YXO_DB_PATH = os.environ.get("YXO_DB_PATH", _DEFAULT_YXO_DB)
 BOT_CONFIG_DB_PATH = Path(os.environ.get("BOT_CONFIG_DB_PATH", str(DATA_DIR / "bot_config.db")))
 DEDUP_DB_PATH = Path(os.environ.get("DEDUP_DB_PATH", str(DATA_DIR / "dedup.db")))
 DAILY_COUNTERS_PATH = Path(os.environ.get("DAILY_COUNTERS_PATH", str(DATA_DIR / "daily_counters.json")))
