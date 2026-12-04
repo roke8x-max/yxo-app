@@ -191,12 +191,29 @@ def api_admin_user_reset_password():
 
     dao.set_password(username, service.hash_password(new_pw))
     dao.delete_user_sessions(username)               # 旧会话必须失效
+    dao.clear_all_attempts(username)                 # 任务37：顺带解锁（重置完必须能登录）
     audit.log_event("重置密码", g.identity.username, target=f"user:{username}")
     resp = {"ok": True, "username": username,
             "self": username == getattr(g.identity, "username", "")}
     if generated:
         resp["password"] = new_pw                    # 只在随机生成时回传一次
     return jsonify(resp)
+
+
+@auth_bp.route("/api/admin/users/unlock", methods=["POST"])
+def api_admin_user_unlock():
+    denied = _shadow_denied()
+    if denied:
+        return denied
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip()
+    if not username:
+        return _err("HTTP_400", "缺少 username", 400)
+    if not dao.get_user(username):
+        return _err("HTTP_404", "用户不存在", 404)
+    dao.clear_all_attempts(username)
+    audit.log_event("解锁账号", g.identity.username, target=f"user:{username}")
+    return jsonify({"ok": True, "username": username})
 
 
 @auth_bp.route("/api/admin/users/set_disabled", methods=["POST"])
