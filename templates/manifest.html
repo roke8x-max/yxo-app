@@ -178,21 +178,21 @@ tbody tr:hover td{background:var(--ds-surface-subtle)}
 <aside class="sider">
   <div class="brand"><span class="brand-mark">W</span><span class="brand-copy">运营工作台<small>全后台页面</small></span></div>
   <nav class="app-menu" aria-label="业务导航">
-    <a class="menu-leaf level-1 nav-item" href="/dashboard" data-nav="dashboard"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="menu-label">工作台</span></a>
-    <a class="menu-leaf level-1 nav-item" href="/admin#mailbot" data-nav="mailbot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg><span class="menu-label">邮件待处理</span></a>
-    <a class="menu-leaf level-1 active nav-item" href="/manifest" data-nav="manifest" aria-current="page"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17h18M5 17l2-7h10l2 7M9 10V6h6v4"/></svg><span class="menu-label">舱单导入</span></a>
-    <a class="menu-leaf level-1 nav-item" href="/tuoshu" data-nav="tuoshu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></svg><span class="menu-label">托书生成</span></a>
-    <a class="menu-leaf level-1 nav-item" href="/admin#status" data-nav="admin" data-admin-toggle aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="menu-label">系统管理</span><span class="menu-chevron"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    <a class="menu-leaf level-1 nav-item" href="./dashboard" data-nav="dashboard"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="menu-label">工作台</span></a>
+    <a class="menu-leaf level-1 nav-item" href="./admin#mailbot" data-nav="mailbot"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg><span class="menu-label">邮件待处理</span></a>
+    <a class="menu-leaf level-1 active nav-item" href="./manifest" data-nav="manifest" aria-current="page"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17h18M5 17l2-7h10l2 7M9 10V6h6v4"/></svg><span class="menu-label">舱单导入</span></a>
+    <a class="menu-leaf level-1 nav-item" href="./tuoshu" data-nav="tuoshu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></svg><span class="menu-label">托书生成</span></a>
+    <a class="menu-leaf level-1 nav-item" href="./admin#status" data-nav="admin" data-admin-toggle aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="menu-label">系统管理</span><span class="menu-chevron"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
     <div class="menu-branch nav-branch" data-sidebar-branch>
       <div class="menu-children">
-        <a class="menu-leaf level-2 nav-item" href="/admin#status" data-nav="admin-status" data-tab-target="status"><span class="menu-label">服务状态</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#logs" data-nav="admin-logs" data-tab-target="logs"><span class="menu-label">转发日志</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#config" data-nav="admin-config" data-tab-target="config"><span class="menu-label">配置管理</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#price" data-nav="admin-price" data-tab-target="price"><span class="menu-label">价格维护</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#options" data-nav="admin-options" data-tab-target="options"><span class="menu-label">选项维护</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#trash" data-nav="admin-trash" data-tab-target="trash"><span class="menu-label">回收站</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#users" data-nav="admin-users" data-tab-target="users"><span class="menu-label">用户管理</span></a>
-        <a class="menu-leaf level-2 nav-item" href="/admin#mailbot" data-nav="admin-mailbot" data-tab-target="mailbot"><span class="menu-label">邮件待处理</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#status" data-nav="admin-status" data-tab-target="status"><span class="menu-label">服务状态</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#logs" data-nav="admin-logs" data-tab-target="logs"><span class="menu-label">转发日志</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#config" data-nav="admin-config" data-tab-target="config"><span class="menu-label">配置管理</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#price" data-nav="admin-price" data-tab-target="price"><span class="menu-label">价格维护</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#options" data-nav="admin-options" data-tab-target="options"><span class="menu-label">选项维护</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#trash" data-nav="admin-trash" data-tab-target="trash"><span class="menu-label">回收站</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#users" data-nav="admin-users" data-tab-target="users"><span class="menu-label">用户管理</span></a>
+        <a class="menu-leaf level-2 nav-item" href="./admin#mailbot" data-nav="admin-mailbot" data-tab-target="mailbot"><span class="menu-label">邮件待处理</span></a>
       </div>
     </div>
   </nav>
@@ -433,34 +433,47 @@ async function api(path, opts) {
 function init() {
   _origFetch("api/csrf", { credentials: "same-origin" })
     .then((r) => r.json()).then((j) => { CSRF_TOKEN = j.csrf_token || ""; });
-  _origFetch("api/auth_meta", { credentials: "same-origin" })
-    .then((r) => r.json()).then((m) => {
-      if (applyAuthMode(m || {}) === "shadow") {
-        document.getElementById("whoSel").classList.remove("hidden");
-        fillWhoSel();
-        if (!resolveShadowUser()) {
-          document.getElementById("who").textContent = "影子期请先在右上角下拉中选择身份";
-        }
+  // 任务36：登录态身份从 auth_meta 取，且权限判断必须等它回来之后执行。
+  // 用 async 函数把「取 mode → 补 USER → 判权限」串成一条链，消除竞态。
+  (async () => {
+    let m = {};
+    try {
+      const r = await _origFetch("api/auth_meta", { credentials: "same-origin" });
+      m = await r.json();
+    } catch (e) { /* 取不到身份：维持 USER 现值，后面按原判据不放行 */ }
+    const mode = applyAuthMode(m || {});
+    // 先按基线原有顺序写一次身份（USER 空则写空串）；shadow 提示会在其后覆盖它。
+    document.getElementById("who").textContent = USER ? ("身份：" + USER) : "";
+    if (mode === "shadow") {
+      document.getElementById("whoSel").classList.remove("hidden");
+      fillWhoSel();
+      if (!resolveShadowUser()) {
+        document.getElementById("who").textContent = "影子期请先在右上角下拉中选择身份";
       }
-    }).catch(() => {});
-  document.getElementById("who").textContent = USER ? ("身份：" + USER) : "";
-  api("api/meta").then(m => {
-    const admins = (m.manifest_admins || ["毛骁洋"]);
-    if (!admins.includes(USER)) {
-      document.getElementById("forbidden").classList.remove("hidden");
-      document.getElementById("main").classList.add("hidden");
-      return;
+    } else if (!USER && m && m.username) {
+      // 登录态且本地未存身份（换电脑/清缓存）：用后端返回的 username 补上
+      USER = m.username;
+      document.getElementById("who").textContent = "身份：" + USER;
     }
-    // 两改：负责公司下拉选项复用「开票子公司名称」列 options。
-    const compCol = (m.columns || []).find(c => c.name === "开票子公司名称");
-    COMPANIES = (compCol && compCol.options) || [];
-    buildCompanyBatchOptions();
-    bindUpload();
-    loadBatches();
-    loadDefer();
-  }).catch(err => {
-    document.getElementById("uploadInfo").textContent = "加载失败：" + err.message;
-  });
+
+    api("api/meta").then(meta => {
+      const admins = (meta.manifest_admins || ["毛骁洋"]);
+      if (!admins.includes(USER)) {
+        document.getElementById("forbidden").classList.remove("hidden");
+        document.getElementById("main").classList.add("hidden");
+        return;
+      }
+      // 两改：负责公司下拉选项复用「开票子公司名称」列 options。
+      const compCol = (meta.columns || []).find(c => c.name === "开票子公司名称");
+      COMPANIES = (compCol && compCol.options) || [];
+      buildCompanyBatchOptions();
+      bindUpload();
+      loadBatches();
+      loadDefer();
+    }).catch(err => {
+      document.getElementById("uploadInfo").textContent = "加载失败：" + err.message;
+    });
+  })();
 }
 
 // 两改：批量默认下拉。变更后应用于本批所有尚未单独指定的新增行。
