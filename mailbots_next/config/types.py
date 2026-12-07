@@ -1,4 +1,5 @@
 import re
+import os
 from enum import Enum, StrEnum
 from dataclasses import dataclass
 from typing import List, Dict, Any
@@ -179,6 +180,40 @@ TYPE_ROUTES = _TYPE_ROUTES_NEW + [
         },
     },
 ]
+
+# ---------------------------------------------------------------------------
+# 任务 39：运维开关 MBN_TYPE_<TYPE>_ENABLED。
+# 只覆盖 enabled 默认值，不改源码里的 9 条默认字面量：不设 env 时行为 100% 不变。
+# 模块加载时读一次；变更须重启进程（改 bat → 重启 8765）。
+# ---------------------------------------------------------------------------
+_ENV_TRUE = ("1", "true", "yes", "on")
+_ENV_FALSE = ("0", "false", "no", "off")
+
+
+def _apply_type_enabled_env(routes):
+    """env 覆盖 TYPE_ROUTES 的 enabled 默认值。
+
+    · 未设置 / 空串 / 非法值 ⇒ 保留源码默认值，不崩、不猜。
+    · 返回值就是传入的同一个 routes 对象（原地改 dict），
+      这样 config/__init__.py:68、provider.py:15、serve.py:639 导入的引用自动同步。
+    """
+    for r in routes:
+        key = f"MBN_TYPE_{r['type'].value.upper()}_ENABLED"
+        raw = os.environ.get(key)
+        if raw is None:
+            continue
+        val = str(raw).strip().lower()
+        if not val:
+            continue
+        if val in _ENV_TRUE:
+            r["enabled"] = True
+        elif val in _ENV_FALSE:
+            r["enabled"] = False
+        # 其它取值一律保留源码默认 —— 非法值不许被当成 False。
+    return routes
+
+
+TYPE_ROUTES = _apply_type_enabled_env(TYPE_ROUTES)
 
 # 需要"留人工"的草单分类：不自动转发、不进错误队列、不标已读。
 # 2026-09-23 收敛：原全量分类表（五个历史字符串，注意 W 从来不在其中）已删
