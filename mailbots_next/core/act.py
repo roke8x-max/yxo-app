@@ -7,13 +7,15 @@ import hashlib
 import os
 import unicodedata
 import uuid
+import threading
+import time
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
 from email.header import decode_header
-from email.utils import parseaddr
+from email.utils import parseaddr, formatdate
 from typing import List, Optional, Tuple, Dict, Any
 
 from bs4 import BeautifulSoup
@@ -29,6 +31,46 @@ _log = get_logger(__name__)
 # 任务 18：运踪行的中文名（单一来源 = config/types.ROBOT_LABELS）。
 # 单发路径要用它判断「是不是运踪行」（运踪的 code/box 必须留空）。
 _TRACING_LABEL = ROBOT_LABELS[EmailType.TRACING]
+
+# 任务14：发送节流。key = (发信账号, 业务收件人)，只管 to、不管 cc。
+_send_throttle_lock = threading.Lock()
+_last_send_at: Dict[Tuple[str, str], float] = {}
+
+
+def _wait_send_slot(sender_email: str, to_list: List[str]) -> None:
+    """按 (发信账号, 收件人) 节流；等待一律在锁外分片 sleep。"""
+    if not config.is_live():
+        return
+    interval = int(getattr(settings, "SEND_MIN_INTERVAL_SEC", 60) or 0)
+    if interval <= 0:
+        return
+    sender = (sender_email or "").strip().lower()
+    recipients = []
+    for a in (to_list or []):
+        v = str(a).strip().lower()
+        if v and v not in recipients:
+            recipients.append(v)
+    if not sender or not recipients:
+        return
+    keys = [(sender, r) for r in recipients]
+    while True:
+        with _send_throttle_lock:
+            now = time.monotonic()
+            waits = [interval - (now - _last_send_at.get(k, 0.0)) for k in keys]
+            need = max(waits) if waits else 0.0
+            if need <= 0:
+                for k in keys:
+                    _last_send_at[k] = now
+                return
+        time.sleep(min(need, 1.0))
+
+
+def _set_header_once(msg, name: str, value: str) -> None:
+    """有则替换、无则新增 —— 避免同一头出现两组。"""
+    if msg.get(name) is not None:
+        msg.replace_header(name, value)
+    else:
+        msg[name] = value
 
 
 def decode_header_safe(raw: str) -> str:
@@ -159,10 +201,18 @@ def send_smtp(
 ) -> dict:
     cc_list = cc_list or []
     all_recipients = list(set(to_list + cc_list))
-    msg["From"] = sender_email
-    msg["To"] = ", ".join(to_list)
+    _wait_send_slot(sender_email, to_list)
+    # 任务14：只保留一组 From/To/Cc（split 路径的 msg 没有这些头，故必须在这里补）。
+    _set_header_once(msg, "From", sender_email)
+    _set_header_once(msg, "To", ", ".join(to_list))
     if cc_list:
-        msg["Cc"] = ", ".join(cc_list)
+        _set_header_once(msg, "Cc", ", ".join(cc_list))
+    # 任务14：补齐 Date / Message-ID（每次 send_smtp 生成新 Message-ID）。
+    if not msg.get("Date"):
+        msg["Date"] = formatdate(localtime=True)
+    if not msg.get("Message-ID"):
+        domain = sender_email.partition("@")[2] or "localhost"
+        msg["Message-ID"] = f"<{uuid.uuid4().hex}@{domain}>"
 
     try:
         with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=30) as server:

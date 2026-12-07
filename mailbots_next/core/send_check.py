@@ -21,7 +21,7 @@ from .log import get_logger
 from .notify import get_notifier, increment_counter, record_issue
 from .store import (
     get_owner_email, get_pending_checks, mark_check_result,
-    list_resend_candidates, claim_resend,
+    list_resend_candidates, claim_resend, get_recheck_candidates,
 )
 
 _log = get_logger(__name__)
@@ -31,6 +31,8 @@ RESULT_A_ONLY = "A_ONLY"    # 存档有、外部无
 RESULT_B_ONLY = "B_ONLY"    # 外部有、存档无
 RESULT_NONE = "NONE"        # 两路都无
 RESULT_SKIP_ERR = "SKIP_ERR"  # 无法判定（写回一个非空 checked_at 免得反复重试）
+# 任务14：复核后仍无副本 —— 告警一次后不再复核，但仍进补发池。
+RESULT_NONE_RECHECKED = "NONE_RECHECKED"
 
 # 匹配键（写头处见 act.py 的 build_forward_message / _forward_split）。
 FID_HEADER = "X-YXO-Forward-Id"
@@ -433,6 +435,76 @@ def _alert_one(notifier, result, cand) -> int:
     """单封告警。收件人按 SPEC §12-① 分级。"""
     return _alert(notifier, _recipients_for(result, cand.get("company")),
                   _mail_detail(result, cand, _MISSING_BY_RESULT[result]))
+
+
+# ------------------------------------------------- 任务14：NONE 冷却后复核一次
+
+
+def recheck_once(candidates=None, sent_probe=None, qq_probe=None, notifier=None) -> dict:
+    """把首判 NONE 且已过冷却窗口的行再查一遍两路。
+
+    有副本 -> 改写实际结果，不告警、不进补发池；
+    仍 NONE -> 写 NONE_RECHECKED + 告警一次（不再复核，但仍可被补发）。
+    """
+    if candidates is None:
+        candidates = get_recheck_candidates(settings.SEND_CHECK_RECHECK_SEC,
+                                            settings.SEND_CHECK_BATCH_MAX)
+    if not candidates:
+        return {"candidates": 0}
+    sent_probe = sent_probe or collect_sent
+    qq_probe = qq_probe or collect_qq
+    notifier = notifier or get_notifier()
+    stats = {"candidates": len(candidates), "recovered": 0, "still_none": 0,
+             "alerted": 0, "deferred": False}
+    pending, by_account = [], {}
+    for cand in candidates:
+        sender = (cand.get("sent_by") or "").strip()
+        if not sender:
+            mark_check_result(cand.get("forward_id"), RESULT_SKIP_ERR)
+            continue
+        pending.append(cand)
+        by_account.setdefault(sender, []).append(cand)
+    if not pending:
+        return stats
+    since = _since_ddmonyyyy()
+    sent_sets, failed_accounts = {}, []
+    for account in by_account:
+        pwd = _sent_password(account)
+        if not pwd:
+            failed_accounts.append(account)
+            continue
+        try:
+            sent_sets[account] = set(sent_probe(account, pwd, since) or ())
+        except Exception as e:
+            failed_accounts.append(account)
+            _log.warning(f"recheck: sent probe failed for {account}: {type(e).__name__}: {e}")
+    try:
+        got = qq_probe(settings.SEND_CHECK_TAIL_N)
+        qq_fids, failed_folders = got if isinstance(got, tuple) else (got, [])
+        qq_fids = set(qq_fids or ())
+        failed_folders = list(failed_folders or ())
+    except Exception as e:
+        _log.warning(f"recheck: QQ probe failed, batch deferred: {type(e).__name__}: {e}")
+        increment_counter("send_check_failed")
+        stats["deferred"] = True
+        return stats
+    stats["failed_folders"] = failed_folders
+    for cand in pending:
+        account = cand["sent_by"]
+        if account in failed_accounts:
+            continue
+        fid = cand["forward_id"]
+        result = classify(fid in sent_sets.get(account, set()), fid in qq_fids)
+        if result == RESULT_NONE:
+            mark_check_result(fid, RESULT_NONE_RECHECKED)
+            stats["still_none"] += 1
+            stats["alerted"] += _alert_one(notifier, RESULT_NONE, cand)
+            increment_counter("send_check_alerted")
+        else:
+            mark_check_result(fid, result)
+            stats["recovered"] += 1
+            _log.info(f"recheck: recovered ({result}) | forward_id={fid}")
+    return stats
 
 
 # ---------------------------------------------------------------- E：NONE 自动补发一次
