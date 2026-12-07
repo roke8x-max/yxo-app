@@ -574,6 +574,28 @@ def get_pending_checks(delay_sec=120, limit=200):
             conn.close()
 
 
+def get_recheck_candidates(recheck_sec=300, limit=200):
+    """任务14：首判 NONE 且已过冷却窗口、尚未补发的行（只复核一次）。
+    与 get_pending_checks 同口径排除运踪；UTC 基准，不许改成 sent_local。"""
+    tracing_label = config.ROBOT_LABELS[config.EmailType.TRACING]
+    with _bot_config_lock:
+        conn = get_bot_config_connection()
+        try:
+            rows = conn.execute(
+                "SELECT forward_id, sent_by, company, subject, to_list, sent_at "
+                "FROM forward_log "
+                "WHERE check_result = 'NONE' AND COALESCE(resent_at, '') = '' "
+                "  AND bounced = 0 "
+                "  AND COALESCE(robot, '') <> ? "
+                "  AND checked_at <= datetime('now', ?) "
+                "ORDER BY sent_at LIMIT ?",
+                (tracing_label, f"-{int(recheck_sec)} seconds", int(limit)),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
 def mark_check_result(forward_id, result):
     """写核对结论（幂等；再次调用会覆盖）。result 取值见 send_check.RESULT_*。"""
     with _bot_config_lock:
@@ -611,7 +633,8 @@ def list_resend_candidates(min_age_sec=None, limit=None):
                 "SELECT forward_id, message_id, row_key, account, folder, uid, "
                 "       subject, to_list, cc_list, sent_by, company, raw_hex, sent_at "
                 "  FROM forward_log "
-                " WHERE check_result = 'NONE' AND COALESCE(resent_at, '') = '' "
+                " WHERE check_result IN ('NONE', 'NONE_RECHECKED') "
+                "   AND COALESCE(resent_at, '') = '' "
                 "   AND COALESCE(bounced, 0) = 0 "
                 "   AND COALESCE(robot, '') <> ? "
                 "   AND sent_at <= datetime('now', ?) "

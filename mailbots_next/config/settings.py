@@ -251,6 +251,10 @@ SEND_CHECK_RESEND_MIN_AGE_SEC = int(os.environ.get("SEND_CHECK_RESEND_MIN_AGE_SE
 SEND_CHECK_RESEND_MAX_PER_ROUND = int(os.environ.get("SEND_CHECK_RESEND_MAX_PER_ROUND", "5"))
 # QQ 侧每个文件夹取「序号尾部 K 封」来比对（腾讯 SEARCH SINCE 无效，只能这样）。
 SEND_CHECK_TAIL_N = int(os.environ.get("SEND_CHECK_TAIL_N", "300"))
+# 任务14：同一发信账号 -> 同一业务收件人的最小发送间隔（秒）。0 = 关闭节流。
+SEND_MIN_INTERVAL_SEC = int(os.environ.get("SEND_MIN_INTERVAL_SEC", "60"))
+# 任务14：自检判 NONE 后，冷却多少秒再复核一次（只复核一次）。
+SEND_CHECK_RECHECK_SEC = int(os.environ.get("SEND_CHECK_RECHECK_SEC", "300"))
 # 阿里「已发送」的 IMAP 文件夹名（UTF-7 编码的「已发送」）
 SENT_FOLDER_UTF7 = os.environ.get("SENT_FOLDER_UTF7", "&XfJT0ZAB-")
 # QQ 旁路邮箱（第二路证据）。凭据从 secrets.json 读，env 优先。

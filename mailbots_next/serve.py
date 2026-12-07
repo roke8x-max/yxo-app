@@ -2280,6 +2280,12 @@ def run_sweeper():
                 run_once()
             except Exception as e:
                 _log.error(f"send_check tick failed: {e}")
+            # 任务14：首判 NONE 冷却后复核一次（独立 try，不能挡住补发）。
+            try:
+                from mailbots_next.core.send_check import recheck_once
+                recheck_once()
+            except Exception as e:
+                _log.error(f"send_check recheck tick failed: {e}")
             # 任务 22-E：补发是独立的一步，两个独立 try —— 自检抛异常也不能挡住补发。
             # 补发刻意嵌在 SEND_CHECK_ENABLED 内（NONE 由自检写入；历史行已由运维封口）。
             try:
