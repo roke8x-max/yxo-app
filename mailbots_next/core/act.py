@@ -256,16 +256,20 @@ def send_smtp(
 
 def _record_forward(forward_id, message_id, row, send_ctx, to_list, cc_list,
                     original_raw, sent_by="", company="", no_fid=False,
-                    robot="", code="", box="", train_no=""):
+                    robot="", code="", box="", train_no="", email_type=None):
     """成功转发后写 forward_log（仅 is_live 落库）。元数据取自 send_ctx['_meta']；
     sent_by 为本封 SMTP 发信账号（NDR 次键关联用）。row_key 优先取 serve 侧
     注入的 send_ctx['_row_key']（单一来源），缺失才用 serve_row_key(row) 兜底。
     company 供发送后自检按公司找负责人；no_fid=信上没带 X-YXO-Forward-Id
     ⇒ 该行直接标 SKIP_NO_ID，永远不进核对（否则会被误判成 NONE 报给公司负责人）。
     robot/code/box/train_no 由调用点算好传进来（任务 18，写入侧补字段），本函数原样透传；
-    这里**不许**写 `row.xxx` —— aggregate.flush_batch 会用 row=None 调用（1.8）。"""
+    这里**不许**写 `row.xxx` —— aggregate.flush_batch 会用 row=None 调用（1.8）。
+
+    任务40 #2：类型级动作，per-type test 不写 forward_log ⇒ 用 is_effective_live。
+    所有调用点必须传 email_type（act.py 三个 + aggregate.py:927）。"""
     from mailbots_next.core.rowkey import serve_row_key
-    if not config.is_live():
+    from mailbots_next.config.bot_modes import is_effective_live
+    if not is_effective_live(email_type):
         return
     meta = (send_ctx or {}).get("_meta", {}) or {}
     row_key = (send_ctx or {}).get("_row_key") or serve_row_key(row)
@@ -277,6 +281,7 @@ def _record_forward(forward_id, message_id, row, send_ctx, to_list, cc_list,
         original_raw, to_list, cc_list, sent_by,
         company=company, no_fid=no_fid,
         robot=robot, code=code, box=box, train_no=train_no,
+        email_type=email_type,
     )
 
 
@@ -594,7 +599,7 @@ def _forward_split(decision, row, routing, original_msg, sender_email: str,
                                 robot=robot_label(email_type),
                                 code=getattr(row, "customer_code", "") or "",
                                 box=getattr(row, "container_no", "") or "",
-                                train_no="")
+                                train_no="", email_type=email_type)
             except Exception as e:
                 _log.error(f"Post-send bookkeeping failed (mail already sent) | msg={message_id}: {e}")
                 from mailbots_next.core.notify import increment_counter
@@ -640,7 +645,7 @@ def _forward_split(decision, row, routing, original_msg, sender_email: str,
                                 robot=robot_label(email_type),
                                 code=code,          # dsk=箱号反查客编；atb=''
                                 box=box,            # 拆分键里的箱号（不是 row.container_no）
-                                train_no="")
+                                train_no="", email_type=email_type)
             except Exception as e:
                 _log.error(f"Post-send bookkeeping failed (mail already sent) | msg={message_id}: {e}")
                 from mailbots_next.core.notify import increment_counter
@@ -665,6 +670,7 @@ def execute_action(
     sender_password: str,
     message_id: str,
     send_ctx=None,
+    email_type=None,
 ) -> Tuple[bool, str]:
     if decision.action == "skip":
         return True, "skipped"
@@ -678,10 +684,30 @@ def execute_action(
     if decision.action != "forward":
         return False, f"Unknown action: {decision.action}"
 
-    # Safety gate: test mode never sends externally nor writes business state.
-    if not config.is_live():
-        _log.info(f"TEST MODE: skip actual send/write for {message_id}")
-        return (True, "test-mode-skipped")
+    # 任务40：类型来源优先取调用点显式传入，其次回落 row.email_type
+    # （老调用点 / 单测不传时仍能按类型判断）。
+    _et = email_type if email_type is not None else (getattr(row, "email_type", "") or "")
+
+    # 任务40 #3：原基线短路径 guard（`if not config.is_live()`）改为按类型判断。
+    # 🔴 进分支后必须分两类，禁止"进分支就重定向"——那会把全局 test 也误改成
+    #    真发验证邮箱，破坏 AC1 基准行为。
+    from mailbots_next.config.bot_modes import is_effective_live, type_mode
+    _test_verify = None
+    if not is_effective_live(_et):
+        if type_mode(_et) == "test":
+            # ① per-type test（洋 12-07 拍板 B）：真发一封到验证邮箱，
+            #    不写 forward_log（#2 gate 挡住）、仍标已读、水位推进。
+            _verify = (getattr(config, "SELFCHECK_CC_ADDR", "") or "").strip()
+            if not _verify:
+                # 验证邮箱为空 ⇒ 禁止外发，返回明确错误，绝不退回真实收件人。
+                _log.error(f"TEST MODE: verify addr empty, refuse to send | msg={message_id}")
+                return (False, "test-mode-no-verify-addr")
+            _test_verify = [_verify]
+            _log.info(f"TEST MODE (per-type): redirect to verify addr | msg={message_id}")
+        else:
+            # ② 全局 MAILBOT_MODE=test 但 per-type run ⇒ 保持基线行为，不发送。
+            _log.info(f"TEST MODE: skip actual send/write for {message_id}")
+            return (True, "test-mode-skipped")
 
     original_msg = email.message_from_bytes(original_raw, policy=email.policy.default)
 
@@ -692,9 +718,16 @@ def execute_action(
         else:
             return False, "No valid recipients"
 
+        if _test_verify is not None:
+            # per-type test：收件人整体替换为验证邮箱，cc 清空；
+            # 强制走单目标整封路径（多目标 fan-out 会按公司拆成多封，
+            # 且收件人来自 company_routes，覆盖不到）。
+            to_list = list(_test_verify)
+            cc_list = []
+
         # Multi-target mail: per-company/per-box split sends (single-target
         # mails keep the legacy whole-mail path below).
-        if send_ctx and send_ctx.get("multi"):
+        if _test_verify is None and send_ctx and send_ctx.get("multi"):
             return _forward_split(decision, row, routing, original_msg,
                                   sender_email, sender_password,
                                   message_id, send_ctx, original_raw)
@@ -721,7 +754,8 @@ def execute_action(
                             robot=single_robot,
                             code="" if single_is_tracing else (getattr(row, "customer_code", "") or ""),
                             box="" if single_is_tracing else (getattr(row, "container_no", "") or ""),
-                            train_no=(getattr(row, "train_no", "") or "") if single_is_tracing else "")
+                            train_no=(getattr(row, "train_no", "") or "") if single_is_tracing else "",
+                            email_type=_et)
             if row.email_type in ("dsk", "atb") and row.container_no:
                 write_dsk_timestamp(row.container_no, row.email_type.upper(),
                                     datetime.now().strftime("%m/%d %H:%M"))

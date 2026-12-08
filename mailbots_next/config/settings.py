@@ -116,6 +116,10 @@ NOTIFY_COLLAPSE_WINDOW_SEC = _parse_collapse_window(os.environ.get("NOTIFY_COLLA
 # 必须落在 DATA_DIR 下（.gitignore 已忽略 mailbots_next/data/*.json）。
 IMAP_STATE_PATH = Path(os.environ.get("IMAP_STATE_PATH", str(DATA_DIR / "imap_state.json")))
 
+# 任务 40：六机器人三态配置（run/stop/test）。本地盘、非 UNC。
+# 读取入口在 mailbots_next/config/bot_modes.py（模块加载时只读一次，改配置须重启进程）。
+BOT_MODES_PATH = Path(os.environ.get("BOT_MODES_PATH", str(DATA_DIR / "bot_modes.json")))
+
 # 上线护栏：只处理该时刻之后到达的邮件，防止首次 live 启动把历史未读邮件
 # 批量转发给外部客户。格式 YYYY-MM-DD，留空表示不过滤。
 FORWARD_SINCE = os.environ.get("FORWARD_SINCE", "")

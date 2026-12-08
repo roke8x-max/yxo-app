@@ -143,6 +143,12 @@ ROUTE_PERMISSIONS = {
     ("POST", "/api/admin/draft_robot_config"): "config:manage",
     ("GET", "/api/admin/bot_config/<name>"): "admin:view",
     ("POST", "/api/admin/bot_config/<name>"): "config:manage",
+    # 任务40：六机器人三态（唯一写入口 = POST /api/admin/bot/restart）
+    ("GET", "/api/admin/mbn/process"): "config:manage",
+    ("GET", "/api/admin/bot/modes"): "config:manage",
+    ("POST", "/api/admin/bot/restart"): "config:manage",
+    ("GET", "/api/admin/company_recipients"): "config:manage",
+    ("POST", "/api/admin/company_recipients"): "config:manage",
     ("GET", "/api/admin/price"): "price:manage",
     ("POST", "/api/admin/price/exrate"): "price:manage",
     ("POST", "/api/admin/price/entry"): "price:manage",

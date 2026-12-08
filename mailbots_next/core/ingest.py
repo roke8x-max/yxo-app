@@ -21,6 +21,7 @@ from ..config import (
     get_accounts,
 )
 from .. import config
+from ..config.bot_modes import WATERMARK_FROZEN
 from .log import get_logger
 from .notify import increment_counter
 
@@ -67,8 +68,11 @@ class MarkSeenBatcher:
         self._stop = threading.Event()
         self._thread = None
 
-    def enqueue(self, account: str, folder: str, uid: int) -> bool:
-        if not config.is_live() or not uid:
+    def enqueue(self, account: str, folder: str, uid: int, email_type=None) -> bool:
+        # 任务40 #7：类型级动作，per-type test 不真发 ⇒ 用 is_effective_live。
+        # email_type=None ⇒ run 语义（尊重全局 MODE），供拿不到类型的调用点兜底。
+        from ..config.bot_modes import is_effective_live
+        if not is_effective_live(email_type) or not uid:
             return False
         with self._lock:
             bucket = self._buckets.setdefault((account, folder), [])
@@ -179,9 +183,15 @@ def get_batcher() -> MarkSeenBatcher:
         return _batcher
 
 
-def enqueue_mark_seen(account: str, folder: str, uid: int) -> bool:
-    """Queue one mail for batch marking. Non-blocking; MODE/uid guards kept."""
-    return get_batcher().enqueue(account, folder, uid)
+def enqueue_mark_seen(account: str, folder: str, uid: int, email_type=None) -> bool:
+    """Queue one mail for batch marking. Non-blocking; MODE/uid guards kept.
+
+    🔴 email_type 为 None 时**保持基线的三参调用形状**，不额外传 kwarg ——
+    既有单测 `test_mark_seen_live_enqueues` 断言 `enqueue(account, folder, uid)`。
+    """
+    if email_type is None:
+        return get_batcher().enqueue(account, folder, uid)
+    return get_batcher().enqueue(account, folder, uid, email_type=email_type)
 
 
 def flush_mark_seen() -> dict:
@@ -189,13 +199,21 @@ def flush_mark_seen() -> dict:
     return get_batcher().flush()
 
 
-def mark_seen(account: str, folder: str, uid: int) -> bool:
+def mark_seen(account: str, folder: str, uid: int, email_type=None) -> bool:
     """Enqueue one mail for batch marking (scheme B). Live-only UX aid —
     dedup stays the source of truth, never the Seen flag.
 
     Forward-success paths call this *after* sending, never before.
+
+    任务40 #8：标已读专用 helper —— per-type test 必须标已读（AC4 断言 \\Seen），
+    故这里用 is_mark_seen_enabled，**不能**用 is_effective_live。
+    🔴 刻意**不**把 email_type 往下传给 enqueue：#7 enqueue 用的是
+    is_effective_live（per-type test → False），若透传会让本函数放行、
+    底层却拒收，per-type test 就标不成已读。标已读的判定只在本函数做一次，
+    下层按 email_type=None（run 语义 / 全局 MODE）放行。
     """
-    if not config.is_live():
+    from ..config.bot_modes import is_mark_seen_enabled
+    if not is_mark_seen_enabled(email_type):
         _log.info(f"Mark-seen skipped (test mode) | folder={folder} uid={uid}")
         return False
     if not uid:
@@ -518,6 +536,16 @@ class Poller:
                             self._advance_watermark(folder_name, validity, uid)
                     except Exception as ee:
                         _log.error(f"[{self.account}] Poll fallback enqueue failed | uid={uid}: {ee}")
+                    continue
+
+                if ok == WATERMARK_FROZEN:
+                    # 任务40：操作员停用该类型 → 冻结水位，邮件留收件箱（不标已读）。
+                    # 不推进水位、不计 ERROR、不告警。
+                    _log.info(
+                        f"[{self.account}] type stopped by operator, watermark held | "
+                        f"uid={uid} folder={folder_name}"
+                    )
+                    increment_counter("type_stopped_watermark_held")
                     continue
 
                 if ok:

@@ -431,15 +431,18 @@ def _alert(detail: str) -> None:
 # ---------------------------------------------------------------- 第一段：复制
 
 def copy_after_forward(account: str, folder: str, uid: int, message_id: str,
-                       target_folder: str) -> str:
+                       target_folder: str, email_type=None) -> str:
     """转发成功后把一封邮件复制到目标夹（**不删源邮件**）。返回结果标记串。
 
     - 非 live ⇒ `skipped_dry_run`（不写库、不连 IMAP）
     - message_id 为空 ⇒ 写 `skipped`(no_message_id) 再返回（留痕，否则会反复尝试）
     - 已完成（copied/verified/deleted）⇒ `exists`（幂等）
     - 失败一律落 `failed_copy` + 告警，**异常不外抛**（邮件已经发出去了）
+
+    任务40 #4：类型级动作，per-type test 不真发也不归档 ⇒ 用 is_effective_live。
     """
-    if not config.is_live():
+    from ..config.bot_modes import is_effective_live
+    if not is_effective_live(email_type):
         _log.info(f"Archive copy skipped (test mode) | folder={folder} uid={uid} "
                   f"target={target_folder}")
         return "skipped_dry_run"
@@ -590,12 +593,23 @@ def archive_copy_many(items: List[Dict[str, Any]], target_folder: str) -> int:
     `items` 必须是**同一个账号**的一组（调用方 `_group_by_account` 已分好）。
     单条失败只记 `failed_copy` 继续下一条 —— 归档不是主流程，不能因为一封失败
     就不管其余 54 封。
+
+    任务40 #5：**按每行 email_type 判断**。行内没有类型信息的按 run 处理
+    （即尊重全局 MODE），不猜、不崩。
     """
-    if not config.is_live():
-        _log.info(f"Archive batch skipped (test mode) | items={len(items or [])}")
-        return 0
+    from ..config.bot_modes import is_effective_live
     items = [it for it in (items or []) if it]
     if not items or not target_folder:
+        return 0
+    _kept = []
+    for it in items:
+        if is_effective_live(it.get("email_type")):
+            _kept.append(it)
+        else:
+            _log.info(f"Archive batch row skipped (test mode) | uid={it.get('uid')} "
+                      f"type={it.get('email_type')}")
+    items = _kept
+    if not items:
         return 0
 
     account = str(items[0].get("account") or "")

@@ -475,10 +475,14 @@ def init_forward_log():
 def write_forward_log(forward_id, message_id, row_key, account, folder, uid,
                       subject, sender, date_hdr, raw_bytes, to_list, cc_list,
                       sent_by="", company="", no_fid=False,
-                      robot="", code="", box="", train_no=""):
+                      robot="", code="", box="", train_no="", email_type=None):
     import json
     from datetime import datetime, timezone
-    if not config.is_live():
+    # 任务40 #12：必须类型感知 —— 全局 live 时 per-type test 也不能写库。
+    # 🔴 不允许"保持全局调用、靠上游 gate 保证"：#2 之外还有直调本函数的场景
+    #    （AC4 反证 2 就是直调 email_type="dsk" 来证明本函数自身类型感知）。
+    from mailbots_next.config.bot_modes import is_effective_live
+    if not is_effective_live(email_type):
         return
     # 🔴 两个时间变量并存，语义不同，不许互相替换：
     #   now_str  —— UTC，与 SQLite datetime('now') 同基准（write 时的 checked_at / 自检窗口用）。

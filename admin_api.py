@@ -1398,3 +1398,559 @@ def api_dashboard_summary():
                     "error_items": overview["errors"].get("items", []),
                     "manual_items": overview["manual"].get("items", [])})
 
+
+
+# =============================================================================
+# 任务 40：六机器人三态（run / stop / test）+ 真停用 + 重启询问
+# =============================================================================
+# 🔴 唯一三态写入口 = POST /api/admin/bot/restart。前端不得单独写 modes。
+#    bot_modes.py 模块加载时只读一次 ⇒ 写完必须重启进程才生效。
+
+MBN_BOT_KEYS = ("atb", "draft", "dsk", "waybill", "tracing", "release_group")
+
+# 按钮键 → 该键控制的 EmailType 列表（6 按钮 / 8 类型）。
+MBN_BOT_TYPES = {
+    "atb": ["atb"],
+    "draft": ["draft"],
+    "dsk": ["dsk"],
+    "waybill": ["waybill"],
+    "tracing": ["tracing"],
+    "release_group": ["release", "release_cancel", "retbox"],
+}
+
+MBN_BOT_LABELS = {
+    "atb": "Atb", "draft": "Draft", "dsk": "Dsk",
+    "waybill": "Waybill", "tracing": "运踪", "release_group": "报放",
+}
+
+MBN_PORT = 8765
+
+
+def _mbn_import():
+    """延迟导入 mailbots_next（admin 进程与机器人进程分离，导入失败要能明确报错）。"""
+    from mailbots_next.config import bot_modes
+    return bot_modes
+
+
+def _mbn_bot_folders(bot_key: str):
+    """该按钮涉及的 (folder, folder_utf7) 列表 —— 从 IDLE_GROUPS 按 types 反查。"""
+    from mailbots_next.config import IDLE_GROUPS
+    types = set(MBN_BOT_TYPES.get(bot_key) or [])
+    out = []
+    for grp in (IDLE_GROUPS or {}).values():
+        if not (types & set(grp.get("types") or [])):
+            continue
+        for name, u7 in zip(grp.get("folders") or [], grp.get("folder_utf7") or []):
+            out.append((name, u7))
+    return out
+
+
+def _mbn_accounts():
+    from mailbots_next.config import DEFAULT_ACCOUNTS, get_accounts
+    creds = get_accounts() or {}
+    return [(a, creds.get(a) or "") for a in (DEFAULT_ACCOUNTS or [])]
+
+
+def _mbn_process_status():
+    """机器人进程真运行状态。
+
+    🔴 判据：psutil 命令行匹配 `mailbots_next/serve.py`（正/反斜杠都认）取 PID +
+    create_time()；另用 net_connections() 查 8765 监听 PID；**两者必须同一 PID**
+    才判运行中 —— 只查端口会把占用 8765 的无关进程误判为机器人（AC8 反证）。
+    无权限时返回固定结构，不返回空体或 500。
+    """
+    try:
+        import psutil
+    except Exception:
+        return {"ok": False, "reason": "psutil_missing", "pid": None, "port_alive": None}
+    try:
+        bot_pids = []
+        for p in psutil.process_iter(["pid", "cmdline", "create_time"]):
+            try:
+                cmd = " ".join(p.info.get("cmdline") or [])
+            except Exception:
+                continue
+            norm = cmd.replace("\\", "/").lower()
+            # 特征串：脚本路径（正/反斜杠都认）+ `-m mailbots_next.serve` 启动形式
+            if "mailbots_next/serve.py" in norm or "mailbots_next.serve" in norm:
+                bot_pids.append((p.info.get("pid"), p.info.get("create_time") or 0.0))
+        port_pids = set()
+        for c in psutil.net_connections(kind="inet"):
+            try:
+                if c.laddr and c.laddr.port == MBN_PORT and c.pid:
+                    port_pids.add(c.pid)
+            except Exception:
+                continue
+    except Exception as e:
+        if type(e).__name__ in ("AccessDenied", "PermissionError") or "denied" in str(e).lower():
+            return {"ok": False, "reason": "permission_denied", "pid": None, "port_alive": None}
+        return {"ok": False, "reason": f"probe_failed: {type(e).__name__}", "pid": None, "port_alive": None}
+
+    same = [t for t in bot_pids if t[0] in port_pids]
+    if not same:
+        return {"ok": True, "running": False, "pid": None, "port_alive": bool(port_pids),
+                "port": MBN_PORT, "bot_candidates": [t[0] for t in bot_pids],
+                "port_pids": sorted(port_pids)}
+    pid, ct = same[0]
+    started = datetime.fromtimestamp(ct).strftime("%Y-%m-%d %H:%M:%S") if ct else ""
+    return {"ok": True, "running": True, "pid": pid, "create_time": ct,
+            "started_at": started, "port_alive": True, "port": MBN_PORT}
+
+
+@admin_bp.route("/api/admin/mbn/process", methods=["GET"])
+def api_mbn_process():
+    if not _check_user():
+        return _forbid()
+    return jsonify(_mbn_process_status())
+
+
+@admin_bp.route("/api/admin/bot/modes", methods=["GET"])
+def api_bot_modes_get():
+    """只读当前三态（前端展示用）。写入只发生在 restart 接口内。"""
+    if not _check_user():
+        return _forbid()
+    try:
+        bm = _mbn_import()
+        modes = bm.load_bot_modes()          # 每次重读文件，展示磁盘真值
+        raw = bm.read_raw()
+    except Exception as e:
+        return jsonify(ok=False, msg=f"读取三态配置失败：{e}"), 500
+    env = {}
+    for k in MBN_BOT_KEYS:
+        for t in MBN_BOT_TYPES[k]:
+            env[t] = os.environ.get(f"MBN_TYPE_{t.upper()}_ENABLED", "")
+    return jsonify(ok=True, modes=modes, labels=MBN_BOT_LABELS,
+                   types=MBN_BOT_TYPES, env_enabled=env,
+                   updated_at=raw.get("_updated_at", ""),
+                   skip_once=raw.get("_skip_once", {}) or {})
+
+
+# ---------------------------------------------------------------- restart 原子流程
+
+def _mbn_backup_file(path, suffix):
+    """整份备份；源不存在则写一份空 JSON 占位，保证回滚目标一定存在。"""
+    import pathlib
+    p = pathlib.Path(path)
+    bak = pathlib.Path(str(p) + suffix)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        shutil.copy2(p, bak)
+    else:
+        bak.write_text("{}", encoding="utf-8")
+    return bak
+
+
+def _mbn_restore_file(bak, path):
+    import pathlib
+    shutil.copy2(bak, pathlib.Path(path))
+
+
+def _mbn_kill_bot():
+    """杀旧机器人进程（= 停轮询线程 + 冻结并发）。返回被杀掉的 PID 列表。"""
+    import psutil
+    killed = []
+    for p in psutil.process_iter(["pid", "cmdline"]):
+        try:
+            cmd = " ".join(p.info.get("cmdline") or [])
+        except Exception:
+            continue
+        norm = cmd.replace("\\", "/").lower()
+        if "mailbots_next/serve.py" in norm or "mailbots_next.serve" in norm:
+            try:
+                p.terminate()
+                killed.append(p.info.get("pid"))
+            except Exception:
+                pass
+    for pid in killed:
+        try:
+            psutil.Process(pid).wait(timeout=10)
+        except Exception:
+            try:
+                psutil.Process(pid).kill()
+            except Exception:
+                pass
+    return killed
+
+
+def _mbn_max_uid_snapshot(bot_key):
+    """对每个 (account, folder) 做 SELECT/SEARCH 取 max UID 快照。
+
+    🔴 必须在轮询停止后调用；边跑边取会因新邮件到达导致推进过头。
+    返回 {(account, folder): (uidvalidity, max_uid)}；连不上的跳过并记日志。
+    """
+    import imaplib
+    from mailbots_next.config import IMAP_SERVER, IMAP_PORT
+    snap = {}
+    for account, password in _mbn_accounts():
+        if not password:
+            continue
+        try:
+            conn = imaplib.IMAP4_SSL(IMAP_SERVER, IMAP_PORT, timeout=30)
+        except Exception as e:
+            print(f"[restart] IMAP 连接失败 account={account}: {type(e).__name__}: {e}")
+            continue
+        try:
+            conn.login(account, password)
+            for folder, _u7 in _mbn_bot_folders(bot_key):
+                try:
+                    typ, _ = conn.select(folder, readonly=True)
+                    if typ != "OK":
+                        continue
+                    validity = None
+                    try:
+                        raw = conn.untagged_responses.get("UIDVALIDITY")
+                        if raw:
+                            v = raw[0]
+                            validity = int(v.decode() if isinstance(v, bytes) else v)
+                    except Exception:
+                        validity = None
+                    typ, data = conn.search(None, "ALL")
+                    if typ != "OK" or not data or not data[0]:
+                        continue
+                    uids = [int(x) for x in data[0].split() if x.isdigit()]
+                    if not uids:
+                        continue
+                    snap[(account, folder)] = (validity, max(uids))
+                except Exception as e:
+                    print(f"[restart] 取 max UID 失败 {account}/{folder}: {type(e).__name__}: {e}")
+        except Exception as e:
+            print(f"[restart] IMAP 登录失败 account={account}: {type(e).__name__}: {e}")
+        finally:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+    return snap
+
+
+def _mbn_advance_state(snapshot):
+    """整份读-改-写 + os.replace，把快照里的 last_uid 推进到位。"""
+    import pathlib
+    from mailbots_next.config import IMAP_STATE_PATH
+    p = pathlib.Path(IMAP_STATE_PATH)
+    try:
+        data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    for (account, folder), (validity, max_uid) in snapshot.items():
+        key = f"{account}|{folder}"
+        old = data.get(key) or {}
+        v = validity if validity is not None else old.get("uidvalidity")
+        data[key] = {"uidvalidity": v, "last_uid": int(max_uid)}
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _mbn_launch_bot():
+    """拉起机器人进程。命令可用 MBN_BOT_LAUNCH_CMD 覆盖（运维/验收用）。
+
+    默认 = 与 AGENTS.md 一致的启动方式：`<python> -m mailbots_next.serve --live`。
+    返回 (ok, detail)。
+    """
+    import subprocess
+    import sys
+    cmd = os.environ.get("MBN_BOT_LAUNCH_CMD", "").strip()
+    if not cmd:
+        cmd = f'"{sys.executable}" -m mailbots_next.serve --live'
+    try:
+        subprocess.Popen(cmd, shell=True, cwd=os.path.dirname(os.path.abspath(__file__)),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        return False, f"launch_failed: {type(e).__name__}: {e}"
+    # 等新进程把 8765 拉起来（同 PID 判据）
+    import time
+    for _ in range(30):
+        time.sleep(1)
+        st = _mbn_process_status()
+        if st.get("running"):
+            return True, f"pid={st.get('pid')}"
+    return False, "launched_but_not_listening"
+
+
+@admin_bp.route("/api/admin/bot/restart", methods=["POST"])
+def api_bot_restart():
+    """🔴 唯一三态写入口。原子流程 ⓪→①→②→③→④→⑤（§7.3）。
+
+    body: {"bot": "dsk", "mode": "run"|"stop"|"test", "catch_up": true|false}
+    · mode 省略 = "run"（兼容任务书示例 body {"bot":"dsk","catch_up":true}）
+    · catch_up 只在 旧态=stop → 新态=run 时有意义，且必须显式给
+    """
+    if not _check_user():
+        return _forbid()
+    data = request.get_json(silent=True) or {}
+    bot = str(data.get("bot") or "").strip().lower()
+    target = str(data.get("mode") or "run").strip().lower()
+    if bot not in MBN_BOT_KEYS:
+        return jsonify(ok=False, msg=f"未知机器人：{bot}"), 400
+    if target not in ("run", "stop", "test"):
+        return jsonify(ok=False, msg=f"非法三态：{target}"), 400
+    has_catch_up = "catch_up" in data
+    catch_up = bool(data.get("catch_up"))
+
+    try:
+        bm = _mbn_import()
+    except Exception as e:
+        return jsonify(ok=False, msg=f"三态模块不可用：{e}"), 500
+
+    from mailbots_next.config import IMAP_STATE_PATH
+    steps = []
+
+    # ⓪ 整份备份两份文件
+    try:
+        bak_state = _mbn_backup_file(IMAP_STATE_PATH, ".bak.restart")
+        bak_modes = _mbn_backup_file(bm.bot_modes_path(), ".bak")
+        steps.append("0-backup")
+    except Exception as e:
+        return jsonify(ok=False, msg=f"⓪ 备份失败：{type(e).__name__}: {e}",
+                       steps=steps), 500
+
+    def _rollback_before_3(reason):
+        """③ 之前任一步失败 ⇒ 恢复 ⓪ 两份备份。"""
+        try:
+            _mbn_restore_file(bak_state, IMAP_STATE_PATH)
+            _mbn_restore_file(bak_modes, bm.bot_modes_path())
+        except Exception as e:
+            return jsonify(ok=False, msg=f"{reason}；且回滚失败：{type(e).__name__}: {e}",
+                           steps=steps, rolled_back=False), 500
+        return jsonify(ok=False, msg=reason, steps=steps, rolled_back=True), 500
+
+    # ① 读 modes + 断言
+    raw = bm.read_raw()
+    old_mode = str(raw.get(bot) or "run").strip().lower()
+    if old_mode not in ("run", "stop", "test"):
+        old_mode = "run"
+    is_stop_to_run = (old_mode == "stop" and target == "run")
+    if has_catch_up and not is_stop_to_run:
+        return jsonify(ok=False, msg="catch_up 只在「停用 → 运行」时有效；本次未改动任何配置",
+                       steps=steps), 400
+    if is_stop_to_run and not has_catch_up:
+        return jsonify(ok=False, msg="从停用恢复运行必须选择是否转发停用期间收到的邮件",
+                       steps=steps), 400
+    steps.append(f"1-assert old={old_mode} target={target}")
+
+    # ② catch_up=false ⇒ 一次性推进水位（2a 停轮询 → 2b 快照 → 2c 写 _skip_once → 2d 推进）
+    if is_stop_to_run and catch_up is False:
+        try:
+            killed = _mbn_kill_bot()          # 2a 停轮询线程 / 冻结并发
+            steps.append(f"2a-stop-pollers killed={killed}")
+        except Exception as e:
+            return _rollback_before_3(f"2a 停轮询失败：{type(e).__name__}: {e}")
+        try:
+            snapshot = _mbn_max_uid_snapshot(bot)   # 2b 轮询停止后取快照
+            steps.append(f"2b-snapshot pairs={len(snapshot)}")
+        except Exception as e:
+            return _rollback_before_3(f"2b 取 max UID 快照失败：{type(e).__name__}: {e}")
+        # 🔴 顺序写死：2c 先写 _skip_once，2d 后才推进水位
+        try:
+            raw = bm.read_raw()
+            skip = raw.get("_skip_once")
+            if not isinstance(skip, dict):
+                skip = {}
+            skip[bot] = True
+            raw["_skip_once"] = skip
+            bm.atomic_write(raw, backup=True)
+            steps.append("2c-skip_once-written")
+        except Exception as e:
+            return _rollback_before_3(f"2c 写 _skip_once 失败：{type(e).__name__}: {e}")
+        try:
+            _mbn_advance_state(snapshot)      # 2d 原子推进 last_uid
+            steps.append("2d-watermark-advanced")
+        except Exception as e:
+            return _rollback_before_3(f"2d 推进水位失败：{type(e).__name__}: {e}")
+
+    # ③ 写 modes（原子写 + 备份）
+    try:
+        raw = bm.read_raw()
+        raw[bot] = target
+        raw["_updated_at"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        bm.atomic_write(raw, backup=True)
+        steps.append(f"3-modes-written {bot}={target}")
+    except Exception as e:
+        return _rollback_before_3(f"③ 写 modes 失败：{type(e).__name__}: {e}")
+
+    # ④ 重启机器人工序（杀旧 PID → 重新拉起）
+    try:
+        _mbn_kill_bot()
+        ok, detail = _mbn_launch_bot()
+    except Exception as e:
+        ok, detail = False, f"{type(e).__name__}: {e}"
+    if not ok:
+        # ④/⑤ 失败：modes 回滚 stop，_skip_once 保留，水位保持已推进
+        try:
+            raw = bm.read_raw()
+            raw[bot] = old_mode
+            bm.atomic_write(raw, backup=True)
+        except Exception:
+            pass
+        steps.append(f"4-restart-failed {detail}")
+        return jsonify(ok=False, msg=f"④ 重启失败：{detail}（modes 已回滚为 {old_mode}）",
+                       steps=steps, modes_rolled_back=True, skip_once_kept=True), 500
+    steps.append(f"4-restarted {detail}")
+
+    # ⑤ 重启成功后清除 _skip_once
+    try:
+        raw = bm.read_raw()
+        skip = raw.get("_skip_once")
+        if isinstance(skip, dict) and bot in skip:
+            skip.pop(bot, None)
+            if skip:
+                raw["_skip_once"] = skip
+            else:
+                raw.pop("_skip_once", None)
+            bm.atomic_write(raw, backup=True)
+        steps.append("5-skip_once-cleared")
+    except Exception as e:
+        steps.append(f"5-skip_once-clear-failed {type(e).__name__}: {e}")
+
+    return jsonify(ok=True, bot=bot, old_mode=old_mode, mode=target,
+                   catch_up=(catch_up if is_stop_to_run else None),
+                   steps=steps, process=_mbn_process_status())
+
+
+# ---------------------------------------------------------------- 公司收件人统一维护
+
+MBN_COMPANIES = ["太平洋", "港九港铁", "同程配", "东盟", "保时达", "联运", "沙坪坝", "中欧木业"]
+
+
+def _mbn_company_rows():
+    """读全部 scope='company' 行（真源 bot='all' + 各 bot 副本）。"""
+    from mailbots_next.core.store import get_bot_config_connection
+    conn = get_bot_config_connection()
+    try:
+        rows = conn.execute(
+            "SELECT bot, scope, key, to_addrs, cc_addrs, extra FROM bot_config "
+            "WHERE scope='company' ORDER BY bot, key"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@admin_bp.route("/api/admin/company_recipients", methods=["GET"])
+def api_company_recipients_get():
+    if not _check_user():
+        return _forbid()
+    try:
+        rows = _mbn_company_rows()
+    except Exception as e:
+        return jsonify(ok=False, msg=f"读取公司收件人失败：{e}"), 500
+    out = {}
+    for r in rows:
+        try:
+            to = json.loads(r.get("to_addrs") or "[]")
+        except Exception:
+            to = []
+        try:
+            cc = json.loads(r.get("cc_addrs") or "[]")
+        except Exception:
+            cc = []
+        out.setdefault(r["key"], {"to": [], "cc": [], "copies": []})
+        if r["bot"] == "all":
+            out[r["key"]]["to"] = to
+            out[r["key"]]["cc"] = cc
+        else:
+            out[r["key"]]["copies"].append({"bot": r["bot"], "to": to, "cc": cc})
+    return jsonify(ok=True, companies=MBN_COMPANIES, rows=out)
+
+
+@admin_bp.route("/api/admin/company_recipients", methods=["POST"])
+def api_company_recipients_save():
+    """8 家全量提交（不许只提交差异行）。
+
+    写顺序：整份备份相关行 → 单事务写真源 + 全部副本 → 提交。
+    真源与副本同库同表（mailbots_next/data/bot_config.db 的 bot_config）⇒ 单事务成立。
+    任一步失败整体回滚，接口报错、页面不刷新。
+    """
+    if not _check_user():
+        return _forbid()
+    data = request.get_json(silent=True) or {}
+    rows_in = data.get("companies")
+    if not isinstance(rows_in, dict):
+        return jsonify(ok=False, msg="提交格式错误：需要 companies 字典"), 400
+    missing = [c for c in MBN_COMPANIES if c not in rows_in]
+    if missing:
+        return jsonify(ok=False, msg=f"必须提交全量 8 家，缺：{missing}"), 400
+
+    from mailbots_next.core.store import get_bot_config_connection
+    import pathlib
+    backup_path = pathlib.Path(os.path.dirname(os.path.abspath(__file__))) / "data" / \
+        f"bot_config_company_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    try:
+        before = _mbn_company_rows()
+        backup_path.parent.mkdir(parents=True, exist_ok=True)
+        backup_path.write_text(json.dumps(before, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+    except Exception as e:
+        return jsonify(ok=False, msg=f"备份失败，未改动任何数据：{type(e).__name__}: {e}"), 500
+
+    conn = None
+    try:
+        conn = get_bot_config_connection()
+        conn.execute("BEGIN IMMEDIATE")
+        for company in MBN_COMPANIES:
+            item = rows_in.get(company) or {}
+            to = [str(a).strip().lower() for a in (item.get("to") or []) if str(a).strip()]
+            cc = [str(a).strip().lower() for a in (item.get("cc") or []) if str(a).strip()]
+            to_txt = json.dumps(to, ensure_ascii=False)
+            cc_txt = json.dumps(cc, ensure_ascii=False)
+            # 真源
+            conn.execute(
+                """INSERT INTO bot_config (bot, scope, key, to_addrs, cc_addrs, extra, updated_at)
+                   VALUES ('all','company',?,?,?,'{}',datetime('now'))
+                   ON CONFLICT(bot, scope, key) DO UPDATE SET
+                     to_addrs=excluded.to_addrs, cc_addrs=excluded.cc_addrs,
+                     updated_at=datetime('now')""",
+                (company, to_txt, cc_txt))
+            # 各 bot 副本（同一张表内 bot<>'all' 且 scope='company' 的同 key 行）
+            conn.execute(
+                """UPDATE bot_config SET to_addrs=?, cc_addrs=?, updated_at=datetime('now')
+                   WHERE scope='company' AND key=? AND bot<>'all'""",
+                (to_txt, cc_txt, company))
+        conn.commit()
+    except Exception as e:
+        try:
+            if conn is not None:
+                conn.rollback()
+        except Exception:
+            pass
+        # 事务已回滚；再从备份逐行补偿一次，保证"整体可恢复到请求前状态"
+        try:
+            conn2 = get_bot_config_connection()
+            try:
+                conn2.execute("BEGIN IMMEDIATE")
+                conn2.execute("DELETE FROM bot_config WHERE scope='company'")
+                for r in before:
+                    conn2.execute(
+                        """INSERT INTO bot_config (bot, scope, key, to_addrs, cc_addrs, extra)
+                           VALUES (?,?,?,?,?,?)""",
+                        (r["bot"], r["scope"], r["key"], r.get("to_addrs") or "[]",
+                         r.get("cc_addrs") or "[]", r.get("extra") or "{}"))
+                conn2.commit()
+            finally:
+                conn2.close()
+        except Exception:
+            pass
+        return jsonify(ok=False, msg=f"写入失败，已整体回滚：{type(e).__name__}: {e}",
+                       backup=str(backup_path)), 500
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    # 下游取数验证：走真实取数路径 get_recipients()，不是只查库
+    verified = {}
+    try:
+        from mailbots_next.core.store import get_recipients
+        for company in MBN_COMPANIES:
+            to, cc = get_recipients(company, scope="company")
+            verified[company] = {"to": to, "cc": cc}
+    except Exception as e:
+        return jsonify(ok=False, msg=f"写入后下游取数失败：{type(e).__name__}: {e}",
+                       backup=str(backup_path)), 500
+    return jsonify(ok=True, backup=str(backup_path), verified=verified)
