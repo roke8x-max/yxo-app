@@ -141,29 +141,191 @@ table input.cfg-edit-input{font-size:13px}
 #optList .row,#optList>div{padding:6px 0;border-bottom:1px solid var(--ds-divider)}
 .list-status{display:inline-flex;align-items:center;gap:7px;font-size:12px}
 
-/* ===== 任务 40：EVA 风全局模态（纯 CSS，禁引用任何图片文件） ===== */
-.eva-mask{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;
-  display:flex;align-items:center;justify-content:center;padding:16px}
-.eva-mask[hidden]{display:none}
-.eva-panel{width:min(720px,92vw);background:#0b0b0b;color:#f2f2f2;
-  border:1px solid #3b0508;box-shadow:0 0 60px rgba(193,18,31,.35);overflow:hidden}
-.eva-stripe{height:18px;
-  background:repeating-linear-gradient(135deg,#c1121f 0 18px,#3b0508 18px 36px)}
-.eva-body{padding:26px 28px 28px;text-align:center}
-.eva-jp{color:#a4161a;font-size:15px;letter-spacing:.42em;margin-bottom:6px;font-weight:700}
-.eva-title{color:#ff6b1a;font-weight:900;font-size:clamp(40px,7vw,72px);
-  letter-spacing:.08em;line-height:1.05;font-family:"Arial Black",Impact,"Helvetica Neue",sans-serif}
-.eva-sub{margin-top:10px;color:#ffb703;font-family:ui-monospace,Consolas,"Courier New",monospace;
-  font-size:14px;letter-spacing:.14em;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-.eva-code{opacity:.85}
-.eva-text{margin:20px auto 22px;max-width:560px;color:#e8e8e8;font-size:15px;line-height:1.7;text-align:left}
-.eva-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .eva-btn{font-size:14px;padding:11px 20px;cursor:pointer;border-radius:2px;
   font-weight:700;letter-spacing:.04em;transition:box-shadow .18s,background .18s}
 .eva-btn-primary{background:#c1121f;color:#fff;border:1px solid #ff6b1a}
 .eva-btn-primary:hover{box-shadow:0 0 18px rgba(255,107,26,.75)}
 .eva-btn-ghost{background:transparent;color:#f2f2f2;border:1px solid #8a8a8a}
 .eva-btn-ghost:hover{box-shadow:0 0 14px rgba(242,242,242,.35)}
+/* ===== 任务 42：NERV 报警模态（满屏 + 蜂巢 + EMERGENCY 跑马灯 + CRT 显像管） ===== */
+.eva-mask{position:fixed;inset:0;background:#000;z-index:9999;
+  display:flex;align-items:stretch;justify-content:stretch;padding:0}
+.eva-mask[hidden]{display:none}
+.eva-panel{width:100vw;height:100vh;max-width:none;border:0;border-radius:2.2vw/3.2vh;
+  background:#060303;color:#f2f2f2;position:relative;overflow:hidden;
+  box-shadow:inset 0 0 130px rgba(0,0,0,.96),inset 0 0 26px rgba(0,0,0,.92);
+  animation:stage-alert .5s steps(2,end) 1.3s 1}
+@keyframes stage-alert{0%{filter:none}50%{filter:brightness(1.45) saturate(1.15)}100%{filter:none}}
+
+.eva-stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;
+  transform:translate(-50%,-50%) scale(var(--k,1));transform-origin:center;
+  filter:url(#crtCA) drop-shadow(0 0 13px rgba(255,96,40,.40))
+         contrast(1.06) saturate(1.12) brightness(1.02)}
+
+/* ---------- 蜂巢 ---------- */
+.nerv-stage{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.hc{opacity:0;transform-box:fill-box;transform-origin:center;
+  animation:hex-in .11s steps(3,end) both;animation-delay:var(--d)}
+.hc polygon{stroke-width:3.3;stroke-linejoin:miter}
+.hc.red polygon{fill:#C4301A;stroke:#F66E25}
+.hc.white polygon{fill:#E0E0D8;stroke:#C4301A}
+.hc.hollow polygon{fill:#0A0405;stroke:#8F3A18}
+.hc.big polygon{stroke-width:4}
+.ht{fill:#fff;font-size:15px;text-anchor:middle}
+.ht2{fill:#fff;font-size:8.4px;text-anchor:middle;letter-spacing:.02em;
+  font-family:ui-monospace,Consolas,monospace}
+.hc.white .ht,.hc.white .ht2{fill:#B8351A}
+.hc.hollow .ht,.hc.hollow .ht2{fill:#FF8A3D}
+.bt{fill:#fff;font-size:18px;font-weight:700;text-anchor:middle}
+.bt2{fill:#fff;font-size:11px;text-anchor:middle;opacity:.92;
+  font-family:ui-monospace,Consolas,monospace}
+@keyframes hex-in{
+  0%{opacity:0;transform:translate(-4px,3px) scale(1.28);filter:brightness(3.2)}
+  55%{opacity:1;transform:translate(3px,-2px) scale(1.04);filter:brightness(1.9)}
+  100%{opacity:1;transform:none;filter:none}
+}
+.hc.alert{animation:hex-in .11s steps(3,end) both,
+  hex-alert var(--bp) steps(1,end) infinite;
+  animation-delay:var(--d),var(--bd)}
+@keyframes hex-alert{0%,88%{opacity:1}90%{opacity:.05}96%{opacity:1}100%{opacity:1}}
+
+/* ---------- NERV 标志（静态图；只在蜂巢铺的过程中"到点硬切出现"，自身无动效） ---------- */
+.nerv-logo{position:absolute;left:632px;top:10px;width:336px;height:auto;z-index:3;
+  pointer-events:none;opacity:0;animation:ui-pop 0s both .38s;
+  filter:hue-rotate(18deg) saturate(.9) brightness(.96) drop-shadow(0 0 16px rgba(246,110,37,.5))}
+/* 到点瞬时出现（0s 时长 = 无过渡，只控制"何时可见"） */
+@keyframes ui-pop{0%{opacity:0;pointer-events:none}100%{opacity:1;pointer-events:auto}}
+
+/* ================= EMERGENCY 条：照 GIF 实测复刻 =================
+   GIF 实测（原始 640x134）：周期 P=740px、速度 25px/帧@100ms=250px/s、
+   大字 498x66 / 上小字 232x26 / 下小字 170x26（三者中心对齐）、
+   边线 #D11328 静止、闪烁只作用文字（18 帧亮度序列，1.8s 一循环）
+   素材 1:1 不拉伸，整体等比放大 1.4 倍铺进 1600px 视窗。 */
+.nerv-emg{position:absolute;left:0;top:404px;width:1600px;height:188px;z-index:2;
+  pointer-events:none;overflow:hidden;opacity:0;
+  background:linear-gradient(180deg,rgba(150,14,30,.30) 0%,rgba(70,6,14,.14) 16%,
+    rgba(40,3,8,.10) 50%,rgba(70,6,14,.14) 84%,rgba(150,14,30,.30) 100%);
+  animation:emg-in .16s steps(3,end) both .55s}
+@keyframes emg-in{0%{opacity:0;transform:scaleY(.35);filter:brightness(3)}
+  100%{opacity:1;transform:none;filter:none}}
+.emg-line{position:absolute;left:0;width:100%;height:10px;background:#D11328;
+  box-shadow:0 0 14px rgba(209,19,40,.7)}
+.emg-line.t{top:3px}
+.emg-line.b{top:174px}
+/* 内部用原始像素坐标，整体 scale(1.4) */
+.emg-win{position:absolute;left:0;top:0;width:1143px;height:134px;
+  transform:scale(1.4);transform-origin:left top;
+  animation:emg-flick 1.8s linear infinite}
+.emg-track{position:absolute;display:flex;will-change:transform;
+  animation:emg-scroll 2.96s linear infinite}
+@keyframes emg-scroll{from{transform:translateX(0)}to{transform:translateX(-740px)}}
+.emg-track img{display:block;flex:none}
+.emg-track.big{top:36px;left:-732px}
+.emg-track.big img{margin-right:242px}          /* 740-498 */
+.emg-track.top{top:12px;left:-600px}
+.emg-track.top img{margin-right:508px}          /* 740-232 */
+.emg-track.bot{top:99px;left:-569px}
+.emg-track.bot img{margin-right:570px}          /* 740-170 */
+/* GIF 逐帧实测亮度（文字带），1.8s 循环；边线不参与闪烁 */
+@keyframes emg-flick{
+  0%{filter:brightness(1)}        5.56%{filter:brightness(.72)}
+  11.11%{filter:brightness(.36)}  16.67%{filter:brightness(.97)}
+  22.22%{filter:brightness(.92)}  27.78%{filter:brightness(.89)}
+  33.33%{filter:brightness(.72)}  38.89%{filter:brightness(.50)}
+  44.44%{filter:brightness(.34)}  50%{filter:brightness(.90)}
+  55.56%{filter:brightness(.90)}  61.11%{filter:brightness(.90)}
+  66.67%{filter:brightness(.62)}  72.22%{filter:brightness(.34)}
+  77.78%{filter:brightness(.89)}  83.33%{filter:brightness(.89)}
+  88.89%{filter:brightness(.90)}  94.44%{filter:brightness(.73)}
+  100%{filter:brightness(1)}
+}
+
+/* ---------- HUD / 左侧状态 ---------- */
+.nerv-hud{position:absolute;top:12px;right:18px;text-align:right;color:#FF9830;z-index:4;
+  font-family:ui-monospace,Consolas,monospace;letter-spacing:.14em;
+  background:rgba(8,3,4,.9);border:1px solid #7A2A12;padding:8px 12px;
+  opacity:0;animation:ui-pop 0s both .22s}
+.nerv-hud .digits{font-size:44px;font-weight:900;letter-spacing:.08em;display:block}
+.nerv-hud .pct{font-size:21px;display:block;margin-bottom:6px}
+.nerv-hud .modes span{border:1px solid #7A2A12;padding:2px 9px;margin-left:3px;font-size:15px}
+.nerv-hud .modes span.on{background:#C4301A;color:#fff}
+.nerv-hud .io{margin-top:8px;font-size:15px;line-height:1.6}
+.nerv-side{position:absolute;left:16px;top:12px;color:#FF9830;z-index:4;
+  font-family:ui-monospace,Consolas,monospace;font-size:13px;letter-spacing:.1em;line-height:1.55;
+  background:rgba(8,3,4,.9);border:1px solid #7A2A12;padding:6px 10px;
+  opacity:0;animation:ui-pop 0s both .28s}
+
+/* ---------- 业务确认框 ---------- */
+.nerv-msg{position:absolute;left:300px;top:600px;width:1000px;z-index:9;
+  background:#050203;border:2px solid #E81900;
+  box-shadow:0 0 0 7px #050203,0 0 46px rgba(232,25,0,.45);padding:14px 30px 18px;
+  color:#fff;text-align:left;pointer-events:auto;
+  opacity:0;animation:ui-pop 0s both .88s}
+.nerv-msg-hd{font:900 20px/1.2 ui-monospace,Consolas,monospace;color:#E81900;
+  letter-spacing:.22em;border-bottom:2px solid #E81900;padding-bottom:8px;margin-bottom:11px;
+  display:flex;justify-content:space-between}
+.nerv-msg-bd{font:600 20px/1.68 "Microsoft YaHei","PingFang SC","Heiti SC",sans-serif;color:#fff}
+.nerv-msg-bd b{color:#F6E201;font-weight:900}
+.nerv-btns{position:absolute;left:0;top:795px;width:1600px;z-index:9;
+  display:flex;justify-content:center;gap:20px;pointer-events:auto;
+  opacity:0;animation:ui-pop 0s both .98s}
+/* 尺寸覆盖：必须写在任务 40 的 .eva-btn 基础规则之后 */
+.eva-btn{font-size:17px;padding:13px 30px}
+
+/* ================= 退出序列：蜂巢中心→外侧消失（与出现相反）+ CRT 关机 ================= */
+/* 出现是外侧→内侧；报错消失反过来：中心先灭、往外扩散 */
+.eva-stage.closing .hc,
+.eva-stage.closing .hc.alert{
+  animation:hex-out .1s steps(2,end) both;
+  animation-delay:var(--x,0s)}
+@keyframes hex-out{
+  0%{opacity:1;transform:none;filter:none}
+  45%{opacity:1;transform:scale(.84);filter:brightness(2.4)}
+  100%{opacity:0;transform:scale(.38);filter:brightness(.5)}}
+/* 其余元素稍晚硬切消失 */
+.eva-stage.closing .nerv-msg,
+.eva-stage.closing .nerv-btns,
+.eva-stage.closing .nerv-logo,
+.eva-stage.closing .nerv-emg,
+.eva-stage.closing .nerv-hud,
+.eva-stage.closing .nerv-side{
+  animation:ui-out .12s steps(2,end) both .2s}
+.eva-stage.closing .emg-win{animation:none}
+@keyframes ui-out{0%{opacity:1;filter:none}100%{opacity:0;filter:brightness(.4)}}
+/* CRT 显像管关机：压成一条亮线 → 收成一个点 → 余辉熄灭（等蜂巢散完再开始） */
+.eva-panel.closing{animation:crt-off .85s cubic-bezier(.5,.05,.85,.35) both .42s}
+@keyframes crt-off{
+  0%{transform:scale(1,1);filter:none;opacity:1}
+  14%{transform:scale(1.015,1);filter:brightness(2.2)}
+  32%{transform:scale(1,.01);filter:brightness(4.2)}
+  50%{transform:scale(1,.01);filter:brightness(4.6)}
+  66%{transform:scale(.012,.01);filter:brightness(5.5)}
+  80%{transform:scale(.012,.01);filter:brightness(5.5);opacity:1}
+  90%{transform:scale(.012,.01);filter:brightness(.2);opacity:1}
+  100%{transform:scale(.012,.01);filter:brightness(0);opacity:1}
+}
+
+/* ================= CRT 层 ================= */
+.eva-tint{position:absolute;inset:0;z-index:29;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 90% 85% at 50% 46%,rgba(255,120,40,.045),
+    rgba(96,24,8,.085) 70%,rgba(20,4,2,.2) 100%)}
+.eva-scan{position:absolute;inset:0;z-index:30;pointer-events:none;mix-blend-mode:multiply;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.32) 0 1.2px,rgba(0,0,0,0) 1.2px 3.6px)}
+.eva-roll{position:absolute;left:0;right:0;top:0;height:22vh;z-index:31;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,120,60,0) 0%,rgba(255,140,80,.05) 42%,
+    rgba(255,200,150,.085) 50%,rgba(255,140,80,.04) 58%,rgba(255,120,60,0) 100%);
+  animation:crt-roll 8s linear infinite}
+@keyframes crt-roll{0%{transform:translateY(-24vh)}100%{transform:translateY(102vh)}}
+.eva-vig{position:absolute;inset:0;z-index:32;pointer-events:none;
+  background:radial-gradient(ellipse 78% 74% at 50% 47%,rgba(0,0,0,0) 50%,
+    rgba(0,0,0,.38) 78%,rgba(0,0,0,.84) 100%)}
+.eva-noise{position:absolute;inset:-30px;z-index:33;pointer-events:none;opacity:.07;
+  mix-blend-mode:screen;filter:url(#crtNoise);animation:crt-jit .45s steps(3,end) infinite}
+@keyframes crt-jit{0%{transform:translate(0,0)}33%{transform:translate(-9px,5px)}
+  66%{transform:translate(6px,-7px)}100%{transform:translate(0,0)}}
+.eva-flick{position:absolute;inset:0;z-index:34;pointer-events:none;background:#000;opacity:0;
+  animation:crt-flick 4.3s steps(1,end) infinite}
+@keyframes crt-flick{0%,95%{opacity:0}96%{opacity:.06}97%{opacity:0}98.5%{opacity:.04}99.5%{opacity:0}100%{opacity:0}}
 /* 三态徽标 */
 .mbn-state{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700}
 .mbn-run{background:#e6f6ec;color:#1a9d5a}
@@ -177,6 +339,25 @@ table input.cfg-edit-input{font-size:13px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="crtCA" x="-1%" y="-1%" width="102%" height="102%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix"
+      values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-1.3" dy="0.4" result="ro"/>
+    <feColorMatrix in="SourceGraphic" type="matrix"
+      values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+    <feColorMatrix in="SourceGraphic" type="matrix"
+      values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+    <feOffset in="b" dx="1.3" dy="-0.4" result="bo"/>
+    <feBlend in="ro" in2="g" mode="screen" result="rg"/>
+    <feBlend in="rg" in2="bo" mode="screen"/>
+  </filter>
+  <filter id="crtNoise" x="0%" y="0%" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11"/>
+    <feColorMatrix type="matrix"
+      values="0 0 0 0 1  0 0 0 0 0.86  0 0 0 0 0.72  0 0 0 0.6 0"/>
+  </filter>
+</defs></svg>
 <div id="denied" class="hidden card">
   <h2>⛔ 无权限</h2>
   <p class="muted">该页面仅限管理员使用。</p>
@@ -360,19 +541,9 @@ table input.cfg-edit-input{font-size:13px}
       </div>
     </section>
 
-    <!-- ============ 任务 40：EVA 风全局模态（纯 CSS/HTML，禁引用参考图） ============ -->
+    <!-- ============ 任务 42：NERV 风全局模态（内容由 evaOpen 每次重建） ============ -->
     <div id="evaModal" class="eva-mask" hidden>
-      <div class="eva-panel" role="alertdialog" aria-modal="true" aria-labelledby="evaTitle">
-        <div class="eva-stripe"></div>
-        <div class="eva-body">
-          <div class="eva-jp">非常事態</div>
-          <div class="eva-title" id="evaTitle">EMERGENCY</div>
-          <div class="eva-sub"><span id="evaCond">CONDITION:RED</span><span class="eva-code" id="evaCode">CODE:102</span></div>
-          <div class="eva-text" id="evaText"></div>
-          <div class="eva-actions" id="evaActions"></div>
-        </div>
-        <div class="eva-stripe"></div>
-      </div>
+      <div class="eva-panel" role="alertdialog" aria-modal="true" aria-labelledby="evaTitle"></div>
     </div>
 
     <!-- ============ 价格维护 ============ -->
@@ -934,55 +1105,281 @@ let MBN_LABELS = {};
 let MBN_TYPES = {};
 let MBN_ENV = {};
 
-// ===== EVA 全局模态 =====
+// ===== EVA 全局模态（任务 42：NERV 视觉定版） =====
 // 🔴 未确认时：点遮罩 / ESC / 点其它位置均无效，不能关闭模态。
 // 🔴 背景不可滚动：先把 body.style.overflow 原值存到变量（不许假设是空串），
 //    关闭时恢复该原值，不许直接赋 ''。
-let _evaPrevOverflow = null;
-let _evaKeyHandler = null;
+// 🔴 退场序列：点按钮 → 蜂巢中心→外侧消失 → CRT 关机 → evaClose() → 再调 onClick。
+//    onClick 因此比任务 40 晚约 1.34s 触发（有意为之，不要改回同步）。
+(function () {
+  let _evaPrevOverflow = null;
+  let _evaKeyHandler = null;
+  let closing = false;   // 退场序列进行中：按钮不可重复触发
+  let cdRaf = null;      // 倒计时 rAF 句柄
 
-function evaOpen(opts) {
-  const mask = document.getElementById("evaModal");
-  document.getElementById("evaTitle").textContent = opts.title || "EMERGENCY";
-  document.getElementById("evaCond").textContent = opts.cond || "CONDITION:RED";
-  document.getElementById("evaCode").textContent = opts.code || "CODE:102";
-  document.getElementById("evaText").innerHTML = opts.html || "";
-  const act = document.getElementById("evaActions");
-  act.innerHTML = "";
-  (opts.buttons || []).forEach((b) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "eva-btn " + (b.primary ? "eva-btn-primary" : "eva-btn-ghost");
-    btn.textContent = b.label;
-    btn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      evaClose();
-      b.onClick && b.onClick();
+  /* ================= 蜂巢：每次打开用新随机种子，岛的形状/位置/缺口/颜色全不一样 ================= */
+  const R = 34, W = R * 1.7320508, VS = R * 1.5;
+  function hash(a, b, s) {
+    const v = Math.sin(a * 12.9898 + b * 78.233 + s * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function hexPts(r) {
+    const h = (r * 0.8660254).toFixed(2), q = (r * 0.5).toFixed(2);
+    return "0,-" + r + " " + h + ",-" + q + " " + h + "," + q + " 0," + r + " -" + h + "," + q + " -" + h + ",-" + q;
+  }
+  /* mulberry32：同一次打开内序列稳定，下次打开换种子 */
+  function rng(seed) {
+    let t = seed >>> 0;
+    return function () {
+      t = (t + 0x6D2B79F5) >>> 0;
+      let x = t;
+      x = Math.imul(x ^ (x >>> 15), x | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /* 四角基准岛：中心 ±、半径 ±18%、噪声种子全随机；再按概率加 0~2 片附加小岛 */
+  function makeIsles(r) {
+    const base = [
+      {cx:215,  cy:190, rx:336, ry:230},
+      {cx:1390, cy:260, rx:325, ry:274},
+      {cx:175,  cy:780, rx:274, ry:151},
+      {cx:1435, cy:785, rx:269, ry:146}
+    ];
+    if (r() < 0.55) {                       /* 底部中间小岛（按钮下方） */
+      base.push({cx:400 + r() * 800, cy:893 + r() * 10, rx:190 + r() * 135, ry:40 + r() * 24});
+    }
+    if (r() < 0.5) {                        /* 侧边中部小岛（会被 EMERGENCY 条压住一部分） */
+      const leftSide = r() < 0.5;
+      base.push({cx:leftSide ? 150 + r() * 60 : 1400 + r() * 60, cy:430 + r() * 140,
+                 rx:123 + r() * 79, ry:134 + r() * 79});
+    }
+    return base.map(function (b) {
+      return {
+        cx:b.cx + (r() - 0.5) * 150,
+        cy:b.cy + (r() - 0.5) * 130,
+        rx:b.rx * (0.82 + r() * 0.36),
+        ry:b.ry * (0.82 + r() * 0.36),
+        s:r() * 1000
+      };
     });
-    act.appendChild(btn);
-  });
-  if (_evaPrevOverflow === null) {
-    _evaPrevOverflow = document.body.style.overflow;   // 存原值，不假设是空串
   }
-  document.body.style.overflow = "hidden";
-  _evaKeyHandler = (ev) => { ev.preventDefault(); ev.stopPropagation(); };  // ESC 无效
-  document.addEventListener("keydown", _evaKeyHandler, true);
-  // 点遮罩 / 其它位置无效：吃掉所有点击，不关闭
-  mask.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
-  mask.hidden = false;
-}
+  function makeBig(r, n) {
+    const labels = [["最终收敛区", "TerminalDogma"], ["中央处理器", "Central"],
+                    ["外部储存", "External"], ["系统储存", "Storage"]];
+    const out = [];
+    for (let i = 0; i < Math.min(4, n); i++) {
+      out.push({i:i, q:Math.round((r() - 0.5) * 4), r:Math.round((r() - 0.5) * 4),
+                t1:labels[i][0], t2:labels[i][1]});
+    }
+    return out;
+  }
+  /* NERV 标志避让区（标志 x 632..968 / y 10..396，四周留白）—— 背后不出蜂巢 */
+  const LOGO_BOX = {x0:596, y0:0, x1:1004, y1:420};
+  const SMALL = ["Free", "Used", "MAGI", "OK", "100%", "26°C", "10:20", "VER.3"];
 
-function evaClose() {
-  const mask = document.getElementById("evaModal");
-  mask.hidden = true;
-  if (_evaKeyHandler) {
-    document.removeEventListener("keydown", _evaKeyHandler, true);
-    _evaKeyHandler = null;
+  function stage(ISLES, BIG) {
+    let s = '<svg class="nerv-stage" viewBox="0 0 1600 900">';
+    ISLES.forEach(function (I, ii) {
+      const taken = {};
+      BIG.forEach(function (b) {
+        if (b.i !== ii) return;
+        [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]].forEach(function (o) {
+          taken[(b.q + o[0]) + "," + (b.r + o[1])] = 1;
+        });
+      });
+      for (let q = -17; q <= 17; q++) {
+        for (let r = -17; r <= 17; r++) {
+          if (taken[q + "," + r]) continue;
+          const x = W * (q + r / 2), y = VS * r;
+          const nx = x / I.rx, ny = y / I.ry;
+          const d = Math.sqrt(nx * nx + ny * ny);
+          const nz = 0.26 * Math.sin(q * 1.7 + r * 0.9 + I.s)
+                   + 0.20 * Math.sin(r * 2.3 - q * 0.6 + I.s * 2)
+                   + 0.14 * Math.sin((q + r) * 3.1 + I.s * 3);
+          if (d > 0.86 + nz * 0.62) continue;
+          const h1 = hash(q, r, I.s), h2 = hash(r, q, I.s + 7),
+                h3 = hash(q + r, q - r, I.s + 13), h4 = hash(q * 3, r * 5, I.s + 21);
+          if (h4 < 0.07) continue;
+          const px = I.cx + x, py = I.cy + y;
+          if (px < -40 || px > 1640 || py < -40 || py > 940) continue;
+          /* 标志背后留白：格子（含半径）落在避让区内就不出 */
+          if (px > LOGO_BOX.x0 - R && px < LOGO_BOX.x1 + R
+              && py > LOGO_BOX.y0 - R && py < LOGO_BOX.y1 + R) continue;
+          const dd = Math.sqrt(Math.pow((px - 800) / 800, 2) + Math.pow((py - 450) / 450, 2));
+          const delay = Math.max(0, 1.32 - dd) * 0.95 + h3 * 0.22;
+          /* 消失延迟：中心先灭、往外扩散（与出现的「外侧→内侧」相反） */
+          const xo = (Math.min(1, dd / 1.35) * 0.26 + h4 * 0.05).toFixed(2);
+          const kind = h1 < 0.46 ? "red" : (h1 < 0.76 ? "white" : "hollow");
+          const blink = h2 < 0.09;
+          const bp = (2.6 + h3 * 4.6).toFixed(2);
+          const bd = (delay + 1.4 + h4 * 3.4).toFixed(2);
+          let inner = "";
+          if (kind === "red" && h3 < 0.52) {
+            inner = '<text class="ht" y="-2">▼</text><text class="ht2" y="9">EMERGENCY</text>';
+          } else if (h3 < 0.72) {
+            inner = '<text class="ht2" y="3">' + SMALL[Math.floor(h4 * 97) % SMALL.length] + '</text>';
+          }
+          s += '<g transform="translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')">'
+            + '<g class="hc ' + kind + (blink ? ' alert' : '') + '" style="--d:' + delay.toFixed(2)
+            + 's;--bp:' + bp + 's;--bd:' + bd + 's;--x:' + xo + 's">'
+            + '<polygon points="' + hexPts(R) + '"/>' + inner + '</g></g>';
+        }
+      }
+      BIG.forEach(function (b) {
+        if (b.i !== ii) return;
+        const bx = I.cx + W * (b.q + b.r / 2), by = I.cy + VS * b.r;
+        const dd2 = Math.sqrt(Math.pow((bx - 800) / 800, 2) + Math.pow((by - 450) / 450, 2));
+        const dl = (Math.max(0, 1.32 - dd2) * 0.95 + 0.1).toFixed(2);
+        const bx2 = (Math.min(1, dd2 / 1.35) * 0.26).toFixed(2);
+        s += '<g transform="translate(' + bx.toFixed(1) + ',' + by.toFixed(1) + ')">'
+          + '<g class="hc red big" style="--d:' + dl + 's;--x:' + bx2 + 's">'
+          + '<polygon points="' + hexPts(Math.round(R * 2.05)) + '"/>'
+          + '<text class="bt" y="-3">' + b.t1 + '</text>'
+          + '<text class="bt2" y="11">' + b.t2 + '</text></g></g>';
+      });
+    });
+    return s + '</svg>';
   }
-  // 恢复打开前的原值（不是无条件赋 ''）
-  document.body.style.overflow = (_evaPrevOverflow === null ? "" : _evaPrevOverflow);
-  _evaPrevOverflow = null;
-}
+
+  /* EMERGENCY 条：素材 1:1 平铺（周期 740px），整体 scale(1.4) */
+  function emgTrack(cls, src, n) {
+    let imgs = "";
+    for (let i = 0; i < n; i++) imgs += '<img src="static/eva/' + src + '" alt="">';
+    return '<div class="emg-track ' + cls + '">' + imgs + '</div>';
+  }
+  function emgBar() {
+    return '<div class="nerv-emg">'
+      + '<div class="emg-line t"></div>'
+      + '<div class="emg-win">'
+      + emgTrack("big", "emg_big.png", 5)
+      + emgTrack("top", "emg_small_top.png", 5)
+      + emgTrack("bot", "emg_small_bot.png", 5)
+      + '</div>'
+      + '<div class="emg-line b"></div></div>';
+  }
+
+  /* ================= 右上角倒计时：分:秒:毫秒，每次打开从随机值开始倒数 ================= */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function startCountdown() {
+    if (cdRaf) { cancelAnimationFrame(cdRaf); cdRaf = null; }
+    const el = document.querySelector("#evaModal .nerv-hud .digits");
+    if (!el) return;
+    /* 单位 = 1/100 秒。起始随机：分 1..9、秒 0..59、毫秒 0..99 */
+    const v0 = (1 + Math.floor(Math.random() * 9)) * 6000
+             + Math.floor(Math.random() * 60) * 100
+             + Math.floor(Math.random() * 100);
+    const t0 = performance.now();
+    function render(v) {
+      el.textContent = Math.floor(v / 6000) + ":" + pad2(Math.floor((v % 6000) / 100))
+        + ":" + pad2(v % 100);
+    }
+    render(v0);
+    function tick() {
+      const v = Math.max(0, Math.round(v0 - (performance.now() - t0) / 10));
+      render(v);
+      cdRaf = (v > 0) ? requestAnimationFrame(tick) : null;
+    }
+    cdRaf = requestAnimationFrame(tick);
+  }
+
+  /* ================= 退出序列：蜂巢中心→外侧消失 → CRT 关机 → 关弹窗 ================= */
+  function evaClose() {
+    const mask = document.getElementById("evaModal");
+    mask.hidden = true;
+    if (_evaKeyHandler) {
+      document.removeEventListener("keydown", _evaKeyHandler, true);
+      _evaKeyHandler = null;
+    }
+    // 恢复打开前的原值（不是无条件赋 ''）
+    document.body.style.overflow = (_evaPrevOverflow === null ? "" : _evaPrevOverflow);
+    _evaPrevOverflow = null;
+  }
+
+  function closeWithFx(after) {
+    if (closing) return;
+    closing = true;
+    const panel = document.querySelector("#evaModal .eva-panel");
+    const st = panel.querySelector(".eva-stage");
+    if (st) st.classList.add("closing");
+    panel.classList.add("closing");
+    setTimeout(function () {
+      try { evaClose(); }
+      finally {
+        panel.classList.remove("closing");
+        closing = false;
+        if (after) after();
+      }
+    }, 1340);
+  }
+
+  function fit() {
+    const k = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    const st = document.querySelector("#evaModal .eva-stage");
+    if (st) st.style.setProperty("--k", k);
+  }
+  window.addEventListener("resize", fit);
+
+  function buildPanel(opts) {
+    const panel = document.querySelector("#evaModal .eva-panel");
+    panel.classList.remove("closing");   /* 防御：上一次退场序列若被打断，别让关机动画残留到这次打开 */
+    closing = false;
+    const hud = '<div class="nerv-hud"><span class="digits">0:00:00</span>'
+      + '<span class="pct">98%</span>'
+      + '<div class="modes"><span>STOP</span><span>SLOW</span><span class="on">NORMAL</span><span>RACING</span></div>'
+      + '<div class="io">内部 INTERNAL<br>外部 EXTERNAL</div></div>';
+    const side = '<div class="nerv-side">活动界限早于 ACTIVITY TIME REMAINING<br>'
+      + 'CPU 100% · RAM 60% · 45% SWAP<br>SOUND ONLY · 全部系统稼働中</div>';
+    const btns = (opts.buttons || []).map(function (b, i) {
+      return '<button type="button" class="eva-btn ' + (b.primary ? "eva-btn-primary" : "eva-btn-ghost")
+        + '" data-i="' + i + '">' + b.label + '</button>';
+    }).join("");
+    const rr = rng((Math.random() * 4294967296) >>> 0);
+    const isles = makeIsles(rr);
+    const big = makeBig(rr, isles.length);
+    panel.innerHTML =
+      '<div class="eva-stage">'
+      + stage(isles, big) + emgBar()
+      + '<img class="nerv-logo" src="static/eva/nerv_logo.png" alt="NERV">'
+      + side + hud
+      + '<div class="nerv-msg"><div class="nerv-msg-hd">'
+      + '<span id="evaTitle">⚠ 警告 WARNING</span><span>OPERATION CONFIRM</span></div>'
+      + '<div class="nerv-msg-bd">' + (opts.html || "") + '</div></div>'
+      + '<div class="nerv-btns">' + btns + '</div>'
+      + '</div>'
+      + '<div class="eva-tint"></div><div class="eva-scan"></div><div class="eva-roll"></div>'
+      + '<div class="eva-vig"></div><div class="eva-noise"></div><div class="eva-flick"></div>';
+    panel.querySelectorAll(".nerv-btns button").forEach(function (el) {
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const b = (opts.buttons || [])[Number(el.getAttribute("data-i"))];
+        closeWithFx(function () { if (b && b.onClick) b.onClick(); });
+      });
+    });
+    panel.style.animation = "none";
+    void panel.offsetWidth;
+    panel.style.animation = "";
+    fit();
+    startCountdown();
+  }
+
+  function evaOpen(opts) {
+    const mask = document.getElementById("evaModal");
+    buildPanel(opts || {});
+    if (_evaPrevOverflow === null) {
+      _evaPrevOverflow = document.body.style.overflow;   // 存原值，不假设是空串
+    }
+    document.body.style.overflow = "hidden";
+    _evaKeyHandler = (ev) => { ev.preventDefault(); ev.stopPropagation(); };  // ESC 无效
+    document.addEventListener("keydown", _evaKeyHandler, true);
+    // 点遮罩 / 其它位置无效：吃掉所有点击，不关闭
+    mask.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+    mask.hidden = false;
+  }
+
+  window.evaOpen = evaOpen;
+  window.evaClose = evaClose;
+})();
 
 function loadBotModes() {
   return api("api/admin/bot/modes").then((j) => {
