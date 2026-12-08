@@ -2,6 +2,10 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 
+REM 三态切换（/api/admin/bot/restart）拉起机器人进程时走 run_mailbots_next.bat，与 watchdog 拉起同一套环境（FORWARD_SINCE 等），
+REM 避免新进程缺变量被 serve.py 拒绝启动。未设此变量时回退到原行为
+set MBN_BOT_LAUNCH_CMD=D:\YXO_DATA\Tools\run_mailbots_next.bat
+
 REM 首次启动：自动创建运行环境（不影响系统 Python）
 if not exist "venv\Scripts\python.exe" (
   echo 首次启动，正在创建运行环境，请稍候...
