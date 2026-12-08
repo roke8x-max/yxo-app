@@ -1,3 +1,5 @@
 flask
 openpyxl
 # 口令哈希使用标准库 pbkdf2_hmac（sha256，20 万轮，见 auth/service.py），有意不引入 argon2/bcrypt 额外依赖（G5）
+# 任务 40：GET /api/admin/mbn/process 用它遍历进程命令行 + net_connections 查 8765 监听 PID
+psutil

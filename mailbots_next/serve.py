@@ -349,6 +349,16 @@ class MailProcessor:
             self._set_last_outcome({"skipped": 1})
             return True
 
+        # 任务40：三态 gate。stop 返回专门的冻结信号，
+        # 既不能是 True（ingest.py:523 会推进水位 → 停用期邮件永久丢失），
+        # 也不能是 False（ingest.py:527 会记 poll_not_persisted ERROR + 告警刷屏）。
+        from mailbots_next.config.bot_modes import WATERMARK_FROZEN, type_mode
+        _mode = type_mode(email_type)
+        if _mode == "stop":
+            _log.log_type_skipped(message_id, email_type, "Stopped by operator (watermark frozen)")
+            self._set_last_outcome({"stopped": 1})
+            return WATERMARK_FROZEN            # 冻结信号，ingest 专属识别
+
         _log.log_type_identified(message_id, email_type, f"sender={sender}, subject={subject[:50]}")
 
         try:
@@ -433,9 +443,20 @@ class MailProcessor:
         # rows, and no unsettled error-queue entries for this message.
         # Mark-seen is a UX aid only — forward-first ordering is guaranteed
         # because this runs after the whole row loop above.
-        if config.is_live() and uid and not has_manual and not has_pooled \
+        # 任务40 #1：标已读专用 helper —— per-type test 也必须标已读，
+        # 故不能用让 test 返回 False 的 is_effective_live。
+        from mailbots_next.config.bot_modes import is_mark_seen_enabled, type_mode
+        if is_mark_seen_enabled(email_type) and uid and not has_manual and not has_pooled \
                 and not has_pending_message(message_id):
-            mark_seen(account, folder, uid)
+            # 🔴 只有三态非 run 时才把 email_type 传给 mark_seen：
+            #    run 态下 is_mark_seen_enabled(类型) 与全局 is_live() 完全等价，
+            #    传类型是纯 no-op；不传可保持基线的三参调用形状，
+            #    不破坏既有单测对 mark_seen(account, folder, uid) 的断言。
+            #    test/stop 态必须传，否则 #8 拿不到类型（per-type test 会不标已读）。
+            if type_mode(email_type) == "run":
+                mark_seen(account, folder, uid)
+            else:
+                mark_seen(account, folder, uid, email_type=email_type)
         # sweep_once 需要行级明细（queued  vs forwarded）来决定 resolve/attempt，
         # 但 Poller 水位线只依赖布尔返回值。两全：返回 True，同时把明细挂在实例上。
         self._set_last_outcome(outcome)
@@ -871,7 +892,7 @@ class MailProcessor:
             )
             return "queued"
 
-        success, detail = execute_action(decision, row, routing, raw_bytes, sender_email, sender_password, message_id, send_ctx)
+        success, detail = execute_action(decision, row, routing, raw_bytes, sender_email, sender_password, message_id, send_ctx, email_type=email_type)
 
         if success:
             _log.log_action(message_id, row.row_idx, decision.action, detail,
@@ -888,6 +909,7 @@ class MailProcessor:
                 try:
                     archive.copy_after_forward(
                         account, folder, uid, message_id, target_folder,
+                        email_type=email_type,
                     )
                 except Exception as e:
                     _log.error(

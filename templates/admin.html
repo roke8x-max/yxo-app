@@ -141,6 +141,39 @@ table input.cfg-edit-input{font-size:13px}
 #optList .row,#optList>div{padding:6px 0;border-bottom:1px solid var(--ds-divider)}
 .list-status{display:inline-flex;align-items:center;gap:7px;font-size:12px}
 
+/* ===== 任务 40：EVA 风全局模态（纯 CSS，禁引用任何图片文件） ===== */
+.eva-mask{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;
+  display:flex;align-items:center;justify-content:center;padding:16px}
+.eva-mask[hidden]{display:none}
+.eva-panel{width:min(720px,92vw);background:#0b0b0b;color:#f2f2f2;
+  border:1px solid #3b0508;box-shadow:0 0 60px rgba(193,18,31,.35);overflow:hidden}
+.eva-stripe{height:18px;
+  background:repeating-linear-gradient(135deg,#c1121f 0 18px,#3b0508 18px 36px)}
+.eva-body{padding:26px 28px 28px;text-align:center}
+.eva-jp{color:#a4161a;font-size:15px;letter-spacing:.42em;margin-bottom:6px;font-weight:700}
+.eva-title{color:#ff6b1a;font-weight:900;font-size:clamp(40px,7vw,72px);
+  letter-spacing:.08em;line-height:1.05;font-family:"Arial Black",Impact,"Helvetica Neue",sans-serif}
+.eva-sub{margin-top:10px;color:#ffb703;font-family:ui-monospace,Consolas,"Courier New",monospace;
+  font-size:14px;letter-spacing:.14em;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.eva-code{opacity:.85}
+.eva-text{margin:20px auto 22px;max-width:560px;color:#e8e8e8;font-size:15px;line-height:1.7;text-align:left}
+.eva-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.eva-btn{font-size:14px;padding:11px 20px;cursor:pointer;border-radius:2px;
+  font-weight:700;letter-spacing:.04em;transition:box-shadow .18s,background .18s}
+.eva-btn-primary{background:#c1121f;color:#fff;border:1px solid #ff6b1a}
+.eva-btn-primary:hover{box-shadow:0 0 18px rgba(255,107,26,.75)}
+.eva-btn-ghost{background:transparent;color:#f2f2f2;border:1px solid #8a8a8a}
+.eva-btn-ghost:hover{box-shadow:0 0 14px rgba(242,242,242,.35)}
+/* 三态徽标 */
+.mbn-state{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700}
+.mbn-run{background:#e6f6ec;color:#1a9d5a}
+.mbn-stop{background:#fdecea;color:#c0392b}
+.mbn-test{background:#fff4e0;color:#b26a00}
+.mbn-btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.mbn-btns button{font-size:13px}
+.mbn-btns button[disabled]{opacity:.45;cursor:not-allowed}
+.mbn-env{font-size:12px;color:var(--ds-text-muted, #777);margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -281,17 +314,38 @@ table input.cfg-edit-input{font-size:13px}
     <!-- ============ 配置管理 ============ -->
     <section id="tab-config" class="wd-tabpanel hidden">
 
-      <!-- 机器人统一开关（5 个） -->
+      <!-- 卡片 1 · 机器人运行状态（任务 40：六机器人三态） -->
       <div class="card">
         <div class="row list-toolbar" style="justify-content:space-between">
-          <h3 style="margin:0">🤖 机器人统一开关</h3>
-          <button class="ghost" onclick="loadAllBots()">刷新全部</button>
+          <h3 style="margin:0">🤖 机器人运行状态</h3>
+          <button class="ghost" onclick="loadBotModes()">刷新</button>
         </div>
-        <p class="muted" style="margin:6px 0 14px">开启 = 正式运行；关闭 = 停用（本轮回退 / 只读不写，不再转发或写库）。修改后机器人下次运行生效。草单 / 运单号关闭为 TEST 模式（只投验证邮箱，不真转发）。</p>
+        <p class="muted" style="margin:6px 0 14px">
+          每个机器人可切 <b>运行 / 停用 / 测试</b> 三态，切换后<b>必须重启机器人进程</b>才生效。
+          停用 = 真正停止该类转发，邮件留在收件箱、水位冻结不丢；测试 = 只投验证邮箱，不写业务库。
+        </p>
+        <div id="mbnProcess" class="muted" style="margin:0 0 12px; font-size:13px">进程状态加载中…</div>
         <div id="botCards" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px"></div>
       </div>
 
-      <!-- 飞书配置表 -->
+      <!-- 卡片 2 · 各公司收件人/抄送人统一维护（任务 40） -->
+      <div class="card">
+        <div class="row list-toolbar" style="justify-content:space-between">
+          <h3 style="margin:0">🏢 各公司收件人 / 抄送人</h3>
+          <div class="row" style="gap:8px">
+            <button class="ghost" onclick="loadCompanyRecipients()">刷新</button>
+            <button onclick="saveCompanyRecipients()">保存全部 8 家</button>
+          </div>
+        </div>
+        <p class="muted" style="margin:6px 0 12px">
+          一次写入新系统真源（<code>bot_config</code> 的 <code>bot='all' scope='company'</code>）与各 bot 副本。
+          只改一家也<b>提交全量 8 家</b>，保证一次写入后 8 家齐全。多个邮箱用分号或逗号分隔。
+        </p>
+        <div id="companyView" class="list-table-region">加载中…</div>
+        <div id="companyMsg" class="muted" style="margin-top:8px; font-size:12px"></div>
+      </div>
+
+      <!-- 飞书配置表（保留：tracing_config / dsk_config 两张明细表） -->
       <div class="card">
         <div class="row list-search">
           <select id="cfgTable">
@@ -305,6 +359,21 @@ table input.cfg-edit-input{font-size:13px}
         <div id="cfgView" class="list-table-region">加载中…</div>
       </div>
     </section>
+
+    <!-- ============ 任务 40：EVA 风全局模态（纯 CSS/HTML，禁引用参考图） ============ -->
+    <div id="evaModal" class="eva-mask" hidden>
+      <div class="eva-panel" role="alertdialog" aria-modal="true" aria-labelledby="evaTitle">
+        <div class="eva-stripe"></div>
+        <div class="eva-body">
+          <div class="eva-jp">非常事態</div>
+          <div class="eva-title" id="evaTitle">EMERGENCY</div>
+          <div class="eva-sub"><span id="evaCond">CONDITION:RED</span><span class="eva-code" id="evaCode">CODE:102</span></div>
+          <div class="eva-text" id="evaText"></div>
+          <div class="eva-actions" id="evaActions"></div>
+        </div>
+        <div class="eva-stripe"></div>
+      </div>
+    </div>
 
     <!-- ============ 价格维护 ============ -->
     <section id="tab-price" class="wd-tabpanel hidden">
@@ -678,7 +747,7 @@ function esc(s) { const d = document.createElement("div"); d.textContent = s == 
     }
     if (t.dataset.tab === "config") {
       if (!window._cfgLoaded) { loadCfg(); window._cfgLoaded = true; }
-      if (!window._botLoaded) { loadAllBots(); window._botLoaded = true; }
+      if (!window._botLoaded) { loadBotModes(); loadCompanyRecipients(); window._botLoaded = true; }
     }
     if (t.dataset.tab === "price" && !window._priceLoaded) { loadPrice(); window._priceLoaded = true; }
     if (t.dataset.tab === "options" && !window._optLoaded) { loadOptions(); window._optLoaded = true; }
@@ -853,77 +922,245 @@ function delRow(i) {
     .then(j => j.ok ? loadCfg() : alert("删除失败：" + j.msg));
 }
 
-// ---------- 草单转发机器人配置 ----------
-// ---------- 机器人统一开关（5 个，统一走 /api/admin/bot_config/<name>） ----------
-const BOT_LIST = [
-  ["draft_forward", "草单转发机器人", "关闭 = TEST（只投验证邮箱，不真转发）"],
-  ["waybill",       "运单号机器人",   "关闭 = TEST（只投验证邮箱，不真转发）"],
-  ["atb",           "ATB 转发机器人", "关闭 = 停用（只读不写）"],
-  ["dsk",           "DSK 转发机器人", "关闭 = 停用（只读不写）"],
-  ["tracing",       "运踪转发机器人", "关闭 = 停用（只读不写）"],
+// ---------- 任务 40：六机器人三态 + EVA 全局模态 + 公司收件人 ----------
+const MBN_BOTS = [
+  ["atb", "Atb"], ["draft", "Draft"], ["dsk", "Dsk"],
+  ["waybill", "Waybill"], ["tracing", "运踪"], ["release_group", "报放"],
 ];
-function loadAllBots() {
-  const wrap = document.getElementById("botCards");
-  wrap.innerHTML = BOT_LIST.map(([name, label]) =>
-    `<div class="bot-card" id="bot-${name}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:14px">
-       <div class="row" style="justify-content:space-between; margin-bottom:8px">
-         <b>${label}</b><span class="bot-mode" style="font-size:12px"></span>
-       </div>
-       <p class="muted" style="margin:0 0 10px; font-size:12px"></p>
-       <div class="switch-row" style="margin-bottom:10px">
-         <span>正式运行（LIVE）</span>
-         <label class="switch"><input type="checkbox" data-bot="${name}" class="bot-live"><span class="slider"></span></label>
-       </div>
-       <div class="row" style="margin-bottom:8px">
-         <label style="width:92px; font-size:13px">起始时间</label>
-         <input type="datetime-local" class="bot-since" style="max-width:220px">
-       </div>
-       <div class="row" style="align-items:flex-start; margin-bottom:8px">
-         <label style="width:92px; font-size:13px; padding-top:6px">监控邮箱</label>
-         <textarea class="bot-accounts" rows="3" style="flex:1; min-width:200px; font-size:13px"></textarea>
-       </div>
-       <div class="row" style="margin-top:6px">
-         <button onclick="saveBot('${name}')">保存</button>
-         <span class="bot-msg muted" style="font-size:12px"></span>
-       </div>
-     </div>`).join("");
-  BOT_LIST.forEach(([name, , note]) => {
-    const card = document.getElementById("bot-" + name);
-    if (card) card.querySelector(".muted").textContent = note;
+const MBN_STATE_TEXT = { run: "运行", stop: "停用", test: "测试" };
+const MBN_STATE_CLASS = { run: "mbn-run", stop: "mbn-stop", test: "mbn-test" };
+let MBN_MODES = {};
+let MBN_LABELS = {};
+let MBN_TYPES = {};
+let MBN_ENV = {};
+
+// ===== EVA 全局模态 =====
+// 🔴 未确认时：点遮罩 / ESC / 点其它位置均无效，不能关闭模态。
+// 🔴 背景不可滚动：先把 body.style.overflow 原值存到变量（不许假设是空串），
+//    关闭时恢复该原值，不许直接赋 ''。
+let _evaPrevOverflow = null;
+let _evaKeyHandler = null;
+
+function evaOpen(opts) {
+  const mask = document.getElementById("evaModal");
+  document.getElementById("evaTitle").textContent = opts.title || "EMERGENCY";
+  document.getElementById("evaCond").textContent = opts.cond || "CONDITION:RED";
+  document.getElementById("evaCode").textContent = opts.code || "CODE:102";
+  document.getElementById("evaText").innerHTML = opts.html || "";
+  const act = document.getElementById("evaActions");
+  act.innerHTML = "";
+  (opts.buttons || []).forEach((b) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "eva-btn " + (b.primary ? "eva-btn-primary" : "eva-btn-ghost");
+    btn.textContent = b.label;
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      evaClose();
+      b.onClick && b.onClick();
+    });
+    act.appendChild(btn);
   });
-  BOT_LIST.forEach(([name]) => {
-    api("api/admin/bot_config/" + name).then(j => {
-      if (!j.ok) return;
-      const card = document.getElementById("bot-" + name);
-      if (!card) return;
-      card.querySelector(".bot-live").checked = !!j.live;
-      card.querySelector(".bot-since").value = j.forward_since ? String(j.forward_since).slice(0,16) : "";
-      card.querySelector(".bot-accounts").value = (j.accounts||[]).join("\n");
-      const mode = card.querySelector(".bot-mode");
-      mode.textContent = j.live ? "● 运行中" : "○ 已停用";
-      mode.style.color = j.live ? "#1a9d5a" : "#c0392b";
+  if (_evaPrevOverflow === null) {
+    _evaPrevOverflow = document.body.style.overflow;   // 存原值，不假设是空串
+  }
+  document.body.style.overflow = "hidden";
+  _evaKeyHandler = (ev) => { ev.preventDefault(); ev.stopPropagation(); };  // ESC 无效
+  document.addEventListener("keydown", _evaKeyHandler, true);
+  // 点遮罩 / 其它位置无效：吃掉所有点击，不关闭
+  mask.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+  mask.hidden = false;
+}
+
+function evaClose() {
+  const mask = document.getElementById("evaModal");
+  mask.hidden = true;
+  if (_evaKeyHandler) {
+    document.removeEventListener("keydown", _evaKeyHandler, true);
+    _evaKeyHandler = null;
+  }
+  // 恢复打开前的原值（不是无条件赋 ''）
+  document.body.style.overflow = (_evaPrevOverflow === null ? "" : _evaPrevOverflow);
+  _evaPrevOverflow = null;
+}
+
+function loadBotModes() {
+  return api("api/admin/bot/modes").then((j) => {
+    if (!j.ok) {
+      document.getElementById("botCards").innerHTML =
+        '<p class="muted">❌ ' + esc(j.msg || "读取三态失败") + "</p>";
+      return;
+    }
+    MBN_MODES = j.modes || {};
+    MBN_LABELS = j.labels || {};
+    MBN_TYPES = j.types || {};
+    MBN_ENV = j.env_enabled || {};
+    renderBotCards();
+    return loadMbnProcess();
+  });
+}
+
+function renderBotCards() {
+  const wrap = document.getElementById("botCards");
+  wrap.innerHTML = MBN_BOTS.map(([key, label]) => {
+    const mode = MBN_MODES[key] || "run";
+    const types = (MBN_TYPES[key] || []).join(" / ");
+    const envTxt = (MBN_TYPES[key] || []).map((t) => {
+      const v = MBN_ENV[t];
+      return t + "=" + (v === "" || v == null ? "默认" : v);
+    }).join("，");
+    return `<div class="bot-card" id="bot-${key}" style="border:1px solid var(--border); border-radius:var(--radius-md); padding:14px">
+       <div class="row" style="justify-content:space-between; margin-bottom:6px">
+         <b>${esc(MBN_LABELS[key] || label)}</b>
+         <span class="mbn-state ${MBN_STATE_CLASS[mode]}" id="mbnState-${key}">${MBN_STATE_TEXT[mode]}</span>
+       </div>
+       <p class="muted" style="margin:0 0 4px; font-size:12px">类型：${esc(types)}</p>
+       <p class="muted" style="margin:0 0 6px; font-size:12px" id="mbnProc-${key}">进程状态：—</p>
+       <div class="mbn-btns">
+         <button onclick="askSwitch('${key}','run')" ${mode === "run" ? "disabled" : ""}>运行</button>
+         <button onclick="askSwitch('${key}','stop')" ${mode === "stop" ? "disabled" : ""}>停用</button>
+         <button onclick="askSwitch('${key}','test')" ${mode === "test" ? "disabled" : ""}>测试</button>
+       </div>
+       <div class="mbn-env">env 开关（只读）：${esc(envTxt)}</div>
+       <div class="muted" id="mbnMsg-${key}" style="font-size:12px; margin-top:6px"></div>
+     </div>`;
+  }).join("");
+}
+
+function loadMbnProcess() {
+  return api("api/admin/mbn/process").then((j) => {
+    const box = document.getElementById("mbnProcess");
+    if (!j || j.ok === false) {
+      const reason = (j && j.reason) || "unknown";
+      box.textContent = "机器人进程状态：无法探测（" + reason + "）";
+      MBN_BOTS.forEach(([key]) => {
+        const el = document.getElementById("mbnProc-" + key);
+        if (el) el.textContent = "进程状态：✖ 未运行（" + reason + "）";
+      });
+      return;
+    }
+    const running = !!j.running;
+    box.innerHTML = running
+      ? `机器人进程：<span class="ok">● 运行中</span>（PID ${esc(String(j.pid))}，启动于 ${esc(j.started_at || "")}，端口 ${esc(String(j.port))} 存活）`
+      : `机器人进程：<span class="bad">✖ 未运行</span>（端口 ${esc(String(j.port))} ${j.port_alive ? "被其它进程占用" : "未监听"}）`;
+    MBN_BOTS.forEach(([key]) => {
+      const el = document.getElementById("mbnProc-" + key);
+      if (el) el.innerHTML = running
+        ? '进程状态：<span class="ok">● 运行中</span>'
+        : '进程状态：<span class="bad">✖ 未运行</span>';
     });
   });
 }
-function saveBot(name) {
-  const card = document.getElementById("bot-" + name);
-  if (!card) return;
-  const live = card.querySelector(".bot-live").checked;
-  let since = card.querySelector(".bot-since").value;   // "YYYY-MM-DDTHH:MM"
-  since = since ? since + ":00" : null;                 // 存 "YYYY-MM-DDTHH:MM:SS"
-  const accounts = card.querySelector(".bot-accounts").value
-    .split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-  const body = { live, forward_since: since, accounts };
-  api("api/admin/bot_config/" + name, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) })
-    .then(j => {
-      const msg = card.querySelector(".bot-msg");
-      if (j.ok) {
-        msg.textContent = "✅ 已保存（下次运行生效）";
-        const mode = card.querySelector(".bot-mode");
-        mode.textContent = live ? "● 运行中" : "○ 已停用";
-        mode.style.color = live ? "#1a9d5a" : "#c0392b";
-      } else msg.textContent = "❌ " + (j.msg || "保存失败");
+
+// 三态切换：先弹 EVA 全局模态确认，确认后调唯一写入口 restart。
+function askSwitch(botKey, target) {
+  const label = MBN_LABELS[botKey] || botKey;
+  const old = MBN_MODES[botKey] || "run";
+  const isStopToRun = (old === "stop" && target === "run");
+  if (!isStopToRun) {
+    evaOpen({
+      title: "EMERGENCY",
+      cond: "CONDITION:RED",
+      code: "CODE:102",
+      html: `机器人「<b>${esc(label)}</b>」将从 <b>${esc(MBN_STATE_TEXT[old])}</b> 切到 <b>${esc(MBN_STATE_TEXT[target])}</b>，`
+          + `并<b>重启机器人进程</b>后生效。<br><br>`
+          + (target === "stop"
+              ? "停用期间该类邮件<b>不会转发、不会标已读、不会丢</b>，会留在收件箱。"
+              : "测试态只会把邮件投到验证邮箱，<b>不会写业务库</b>、不会发给真实收件人。"),
+      buttons: [
+        { label: "确认切换并重启", primary: true, onClick: () => doRestart(botKey, target, null) },
+        { label: "取消", onClick: () => {} },
+      ],
     });
+    return;
+  }
+  // stop → run：追加 catch_up 业务语言询问（不暴露水位线术语）
+  evaOpen({
+    title: "EMERGENCY",
+    cond: "CONDITION:RED — 机器人即将恢复",
+    code: "CODE:103",
+    html: `机器人「<b>${esc(label)}</b>」处于停用期间收到的邮件，目前仍留在收件箱。<br><br>`
+        + `<b>是否转发机器人停用期间收到的邮件？</b>`,
+    buttons: [
+      { label: "转发停用期间的邮件（推荐）", primary: true,
+        onClick: () => doRestart(botKey, "run", true) },
+      { label: "不转发，直接跳过",
+        onClick: () => doRestart(botKey, "run", false) },
+    ],
+  });
+}
+
+function doRestart(botKey, target, catchUp) {
+  const msg = document.getElementById("mbnMsg-" + botKey);
+  if (msg) msg.textContent = "正在切换并重启机器人进程…";
+  const body = { bot: botKey, mode: target };
+  if (catchUp !== null && catchUp !== undefined) body.catch_up = catchUp;
+  api("api/admin/bot/restart", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((j) => {
+    if (j.ok) {
+      if (msg) msg.textContent = "✅ 已切换为「" + MBN_STATE_TEXT[target] + "」并重启（" + (j.steps || []).join(" → ") + "）";
+      loadBotModes();
+    } else {
+      if (msg) msg.textContent = "❌ " + (j.msg || "切换失败");
+      loadBotModes();
+    }
+  });
+}
+
+// ===== 公司收件人 / 抄送人统一维护 =====
+let MBN_COMPANIES = [];
+function loadCompanyRecipients() {
+  return api("api/admin/company_recipients").then((j) => {
+    const view = document.getElementById("companyView");
+    if (!j.ok) {
+      view.innerHTML = '<p class="muted">❌ ' + esc(j.msg || "读取失败") + "</p>";
+      return;
+    }
+    MBN_COMPANIES = j.companies || [];
+    const rows = j.rows || {};
+    view.innerHTML = `<table class="cfg-table"><thead><tr>
+        <th style="width:140px">公司</th><th>收件人（To）</th><th>抄送人（CC）</th>
+      </tr></thead><tbody>` +
+      MBN_COMPANIES.map((c) => {
+        const r = rows[c] || { to: [], cc: [], copies: [] };
+        return `<tr>
+          <td><b>${esc(c)}</b></td>
+          <td><input class="cfg-edit-input mbn-to" data-company="${esc(c)}" style="width:100%"
+               value="${esc((r.to || []).join("; "))}"></td>
+          <td><input class="cfg-edit-input mbn-cc" data-company="${esc(c)}" style="width:100%"
+               value="${esc((r.cc || []).join("; "))}"></td>
+        </tr>`;
+      }).join("") + "</tbody></table>";
+  });
+}
+
+function saveCompanyRecipients() {
+  const out = {};
+  MBN_COMPANIES.forEach((c) => {
+    const to = document.querySelector('.mbn-to[data-company="' + c + '"]');
+    const cc = document.querySelector('.mbn-cc[data-company="' + c + '"]');
+    out[c] = {
+      to: (to ? to.value : "").split(/[;,\n]+/).map((s) => s.trim()).filter(Boolean),
+      cc: (cc ? cc.value : "").split(/[;,\n]+/).map((s) => s.trim()).filter(Boolean),
+    };
+  });
+  const msg = document.getElementById("companyMsg");
+  msg.textContent = "正在保存全部 8 家…";
+  api("api/admin/company_recipients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ companies: out }),
+  }).then((j) => {
+    if (j.ok) {
+      msg.textContent = "✅ 已写入真源与各副本，并经下游取数路径复核通过（备份：" + (j.backup || "") + "）";
+    } else {
+      // 失败整体回滚、页面不刷新
+      msg.textContent = "❌ " + (j.msg || "保存失败") + "（本次未改动任何数据）";
+    }
+  });
 }
 
 // ---------- 价格维护 ----------

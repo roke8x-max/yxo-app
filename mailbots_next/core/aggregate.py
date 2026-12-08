@@ -940,6 +940,7 @@ def flush_batch(batch: Dict[str, Any]) -> bool:
             code="",
             box="",
             train_no="",
+            email_type=bd.get("email_type"),   # 任务40 #2：透传类型，per-type test 不写库
         )
     except Exception as e:
         _log.error(f"record_forward failed (mail already sent) | batch={batch_id} |"
