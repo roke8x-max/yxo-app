@@ -109,16 +109,32 @@ def norm_box(b):
     return str(b).strip().upper() if b is not None else ""
 
 
-def norm_train(raw):
-    """YXO-2026-643 -> WB643；已是 WB 开头则 trim+大写；去前导零。"""
+def norm_train(raw, dep=""):
+    """班列号归一 → `YYYY-WB###`（流水去前导零）。
+
+    dep 为该行发班时间，仅在班列号本身不带年份时用来补年份；取不到年份时
+    返回 `WB###` 并记 warning（绝不生成 `-WB###`）。其他写法（如
+    `YXO-EB-2026-113`）原样保留。
+    """
     if not raw:
         return ""
     s = str(raw).strip().upper()
     m = re.match(r'^YXO-?(\d{4})-?0*(\d+)$', s)
     if m:
-        return f"WB{int(m.group(2))}"
-    m2 = re.match(r'^(?:WB)?0*(\d+)$', s)
-    return f"WB{int(m2.group(1))}" if m2 else s
+        return f"{m.group(1)}-WB{int(m.group(2))}"
+    m = re.match(r'^(\d{4})-WB0*(\d+)$', s, re.IGNORECASE)
+    if m:   # 已是 YYYY-WB###：幂等，只去前导零
+        return f"{m.group(1)}-WB{int(m.group(2))}"
+    m = re.match(r'^(?:WB)?0*(\d+)$', re.sub(r"\s+", "", s), re.IGNORECASE)
+    if m:
+        dep_s = str(dep or "").strip()
+        if re.match(r'^\d{4}', dep_s):
+            return f"{dep_s[:4]}-WB{int(m.group(1))}"
+        logging.getLogger(__name__).warning(
+            "班列号缺少年份，无法补 YYYY-WB 前缀：%s（发班时间=%r）", s, dep
+        )
+        return f"WB{int(m.group(1))}"
+    return s
 
 
 def norm_port(raw):
@@ -502,7 +518,7 @@ def normalize_row(raw, ftype):
         "箱属": norm_owner(raw.get("箱属")),
         "口岸": norm_port(raw.get("口岸")),
         "发班时间": norm_date_dash(raw.get("发班时间")),
-        "班列号": norm_train(raw.get("班列号")),
+        "班列号": norm_train(raw.get("班列号"), raw.get("发班时间")),
     }
     return out
 

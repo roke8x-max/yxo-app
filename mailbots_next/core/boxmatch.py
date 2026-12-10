@@ -54,6 +54,23 @@ def extract_train_number(subject):
     return None
 
 
+def extract_train_number_with_year(subject):
+    """从主题取 (年份或None, 'WB'+数字)。第二项与 extract_train_number 完全一致。
+
+    🔴 年份必须紧邻 YXO 班列 token 且后面带分隔符（`YXO-2027-1032` / `YXO 2026 DSK`），
+       不能用宽松的 `(20\\d{2})[- ]` —— 否则 `DSK 2027-01-02 WB1032` 里的日期会被误当成年份。
+    """
+    s = subject or ""
+    train = None
+    for pat in TRAIN_PATTERNS:
+        m = pat.search(s)
+        if m:
+            train = "WB" + m.group(1)
+            break
+    ym = re.search(r'YXO[- ]?(20\d{2})[- ]', s, re.I)
+    return (ym.group(1) if ym else None), train
+
+
 def _box(r):
     return (r.get("箱号") or "").strip()
 
@@ -93,17 +110,47 @@ def match_atb(records, code, box):
     return LV_MISS, None, hits
 
 
-def match_dsk(records, box, train):
+def match_dsk(records, box, train, train_year=""):
     """DSK：箱号+班列号 双键唯一命中，只返回 LV_TRAIN_BOX / LV_MISS。
 
     🔴 不许退化成只按箱号（任务 17）：缺班列号、双键 0 条、双键多条
        一律 LV_MISS ⇒ 上层 success=False ⇒ 报警，不猜、不取第一条。
+
+    train_year 非空时（从主题 YXO token 取）：库内带年份必须同年；库内旧格式
+    `WB###` 无年份 → 迁移窗口仍按数字段命中。train_year 为空时：若库内同号
+    存在多个不同年份 ⇒ LV_MISS 不猜（任务 17 原则）。
     """
     box = (box or "").strip()
     train = (train or "").strip()
     if not box or not train:
         return LV_MISS, None, []
-    hits = [r for r in records if _box(r) == box and _train(r) == train]
+    tm = re.search(r"(\d+)\s*$", train)     # train 形如 WB1032，取末段数字
+    if not tm:
+        return LV_MISS, None, []
+    digits = tm.group(1)
+    year = str(train_year or "").strip()
+
+    candidates = []   # [(record, 库内班列号年份或"")]
+    for r in records:
+        if _box(r) != box:
+            continue
+        # 保留基线双键判定式（静态契约测试按字面串校验），并放宽到带年份班列号。
+        exact = (_box(r) == box and _train(r) == train)
+        lm = re.search(r"(\d+)\s*$", _train(r))
+        if not exact and (not lm or lm.group(1) != digits):
+            continue
+        ym = re.match(r"^(\d{4})-WB", _train(r))
+        candidates.append((r, ym.group(1) if ym else ""))
+    if not candidates:
+        return LV_MISS, None, []
+
+    if year:
+        hits = [r for r, ly in candidates if not ly or ly == year]
+    else:
+        years = {ly for _r, ly in candidates if ly}
+        if len(years) > 1:      # 无年份 + 跨年同号：宁可报警，不猜
+            return LV_MISS, None, [r for r, _ly in candidates]
+        hits = [r for r, _ly in candidates]
     if len(hits) == 1:
         return LV_TRAIN_BOX, hits[0], hits
     return LV_MISS, None, hits

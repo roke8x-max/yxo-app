@@ -17,6 +17,7 @@ import sys
 import sqlite3
 import datetime as _dt
 import config
+from manifest_engine import norm_train
 
 # 日期类型字段（导入时统一格式为 YYYY-MM-DD，与库现行标准一致）
 _DATE_FIELDS = {f["name"] for f in config.FIELD_DEFS if f.get("type") == "date"}
@@ -205,13 +206,10 @@ def run_import(conn, filepath=None, train_type=None):
             else:
                 rec[field] = "" if v is None else str(v)
 
-        # 班列号规范化：与既有数据约定一致，纯数字 / 小写 wb 都统一为「WB + 数字」
-        # （如 1234 → WB1234、wb759 → WB759），使无前缀的 4 位数也能被机器人按班列号查到
+        # 班列号规范化：统一复用 manifest_engine.norm_train（YYYY-WB###，补年份用发班时间）
         _t = (rec.get("班列号") or "").strip()
         if _t:
-            _tm = re.match(r"^(?:wb\s*)?(\d{2,6})$", _t, re.IGNORECASE)
-            if _tm:
-                rec["班列号"] = "WB" + _tm.group(1)
+            rec["班列号"] = norm_train(_t, rec.get("发班时间", ""))
 
         key = rec.get("客户编码", "")
         # 台账月份：默认随发班时间所在月（仅在为空时填，不覆盖用户后续手动调整）

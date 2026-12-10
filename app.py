@@ -356,7 +356,7 @@ def init_db():
     if "deleted_by" not in cur:
         conn.execute('ALTER TABLE records ADD COLUMN deleted_by TEXT')
     # 常用查询列建索引：客服机器人按 班列号/客户编码/箱号 查询、网页筛选、按发班时间统计都受益。
-    # 班列号跨年可能重复，故用普通索引（不吃 UNIQUE）。
+    # 班列号已带年份，跨年不再重复；仍用普通索引（不改索引、不吃 UNIQUE）。
     for _idx in (
         'CREATE INDEX IF NOT EXISTS idx_records_train ON records("班列号")',
         'CREATE INDEX IF NOT EXISTS idx_records_code ON records("客户编码")',
