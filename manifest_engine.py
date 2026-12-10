@@ -818,6 +818,8 @@ def build_diff(conn, parsed_rows):
             continue
         if r["core"] in batch_codes[tn]:
             continue  # 源端仍有该客编，正常
+        if r["core"] in source_cores_all:
+            continue  # 客编换到本批其它班列，主流程已产出更新，不报源端缺失
         alerts.append({
             "type": "源端缺失建议退舱",
             "key": f"missing:{r['id']}",

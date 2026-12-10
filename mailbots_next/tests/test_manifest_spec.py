@@ -746,6 +746,43 @@ def test_scheme_C_missing_suggests_retire_only_for_covered_train(conn):
     assert st == "正常"
 
 
+def test_scheme_C_cross_train_no_false_retire_alert(conn):
+    """换班列（本次 bug）：库内 X 在 WB1146，本批 X 换到 WB1158（同批 WB1146 仍有别的客编占位）
+    → X 应产出班列号更新，且不再误报「源端缺失建议退舱」。"""
+    rid_x = seed(conn, **{"客户编码": "CQWLJT261216001-MA", "箱号": "XB1", "班列号": "WB1146", "状态": "正常"})
+    seed(conn, **{"客户编码": "CQWLJT261216002-XX", "箱号": "YB1", "班列号": "WB1146", "状态": "正常"})
+    diff = me.build_diff(conn, [
+        nrow("CQWLJT261216001-MA", train="WB1158", box="XB1"),
+        nrow("CQWLJT261216002-XX", train="WB1146", box="YB1"),
+    ])
+    # 主流程按 core 命中（不含班列维度）→ 产班列号更新 WB1146→WB1158
+    upd = [u for u in diff["updates"] if u["record_id"] == rid_x]
+    assert len(upd) == 1
+    assert any(ch["field"] == "班列号" and ch["old"] == "WB1146" and ch["new"] == "WB1158"
+               for ch in upd[0]["changes"])
+    # 关键：同一行不再误报源端缺失（反证：未修复时这里会报 missing:{rid_x}）
+    missing = [a for a in diff["alerts"] if a["type"] == "源端缺失建议退舱"]
+    assert all(a["key"] != f"missing:{rid_x}" for a in missing)
+
+
+def test_scheme_C_true_retire_still_alerts(conn):
+    """真退舱（防过度修复）：库内 X 在 WB1146，本批任何班列都没有 X（同批 WB1146 仍有别的客编占位）
+    → 仍报「源端缺失建议退舱」。反证：若把 source_cores_all 排除写宽到连缺席件也吞，此例红。"""
+    rid_x = seed(conn, **{"客户编码": "CQWLJT261216001-MA", "箱号": "XB1", "班列号": "WB1146", "状态": "正常"})
+    seed(conn, **{"客户编码": "CQWLJT261216002-XX", "箱号": "YB1", "班列号": "WB1146", "状态": "正常"})
+    diff = me.build_diff(conn, [nrow("CQWLJT261216002-XX", train="WB1146", box="YB1")])
+    missing = [a for a in diff["alerts"] if a["type"] == "源端缺失建议退舱"]
+    assert {a["key"] for a in missing} == {f"missing:{rid_x}"}
+
+
+def test_scheme_C_same_train_present_no_alert(conn):
+    """原班列命中（原有逻辑保持）：库内 X 在 WB1146，本批 WB1146 含 X → 不报。"""
+    seed(conn, **{"客户编码": "CQWLJT261216001-MA", "箱号": "XB1", "班列号": "WB1146", "状态": "正常"})
+    diff = me.build_diff(conn, [nrow("CQWLJT261216001-MA", train="WB1146", box="XB1")])
+    missing = [a for a in diff["alerts"] if a["type"] == "源端缺失建议退舱"]
+    assert missing == []
+
+
 def test_stale_defer_cleared_when_terminal_record_gone(conn):
     """本地退舱记录被改回正常 → 暂缓标记失的，build 计入 defer_expired（apply 后清除，不永久压着）。"""
     rid = _seed_retired(conn)
