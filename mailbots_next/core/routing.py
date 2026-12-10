@@ -193,15 +193,50 @@ def route_tracing(row, records) -> RoutingResult:
     if not train_no:
         return RoutingResult("", None, [], [], "no_train_no", False)
 
-    companies = get_train_companies(train_no)
+    companies = list(get_train_companies(train_no) or [])
     if not companies:
-        seen = set()
+        # 生产实测 bot_config scope='train' 为 0 行，故这里就是真实兜底路径。
+        # 🔴 新系统不再用 endswith(train_no)：迁移后 2026-WB793 / 2027-WB793 会同时命中，
+        #    造成跨年两家公司合并错发。改为「年份精确优先 + 末段数字相等兜底」。
+        # 🔴 不在本处重复加退舱排除：store.load_records(active_only=True) 的 WHERE 已是
+        #    `状态 <> '退舱' AND COALESCE(is_deleted,0)=0`（store.py:126-143）。
+        dm = re.search(r"(\d+)\s*$", str(train_no))
+        if not dm:
+            return RoutingResult("", None, [], [], "no_company_match", False)
+        digits = dm.group(1)
+        year = _subject_year(row)   # YXO YYYY train → date YYYY- → 邮件 Date 头
+
+        # [(record, 库内班列号年份或"")]，两侧都取末段数字，不用 endswith。
+        candidates = []
         for r in records:
-            if r["班列号"] in (f"WB{train_no}", train_no) or r["班列号"].endswith(train_no):
-                comp = normalize_company(r.get("company", ""))
-                if comp and comp not in seen:
-                    seen.add(comp)
-                    companies.append(comp)
+            lib = (r.get("班列号") or "").strip()
+            lm = re.search(r"(\d+)\s*$", lib)
+            if not lm or lm.group(1) != digits:
+                continue
+            ym = re.match(r"^(\d{4})-WB", lib)
+            candidates.append((r, ym.group(1) if ym else ""))
+
+        if year:
+            hits = [r for r, ly in candidates if ly == year]
+            if not hits:
+                # 迁移窗口：库内仍是旧格式 WB###（无年份）时按数字段兜底。
+                hits = [r for r, ly in candidates if not ly]
+        else:
+            years = {ly for _r, ly in candidates if ly}
+            if len(years) > 1:
+                _log.warning(
+                    "tracing route skipped: no year in subject but multiple years share "
+                    f"train {digits}: {sorted(years)}"
+                )
+                return RoutingResult("", None, [], [], "no_company_match", False)
+            hits = [r for r, _ly in candidates]
+
+        seen = set()
+        for r in hits:
+            comp = normalize_company(r.get("company", ""))
+            if comp and comp not in seen:
+                seen.add(comp)
+                companies.append(comp)
 
     if not companies:
         return RoutingResult("", None, [], [], "no_company_match", False)
