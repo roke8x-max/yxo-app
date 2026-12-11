@@ -4,6 +4,7 @@ import email
 import email.policy
 import logging
 import os
+import re
 import signal
 import sys
 import threading
@@ -1019,38 +1020,56 @@ class MailProcessor:
 
         🔴 禁止用「箱号所属记录的公司」反查（箱号查不到时本来就没有记录可查）。
         """
-        person = self._owner_by_train(getattr(row, "train_no", "") or "")
+        mail_date = getattr(row, "email_date", "") or getattr(row, "date", "") or ""
+        person = self._owner_by_train(getattr(row, "train_no", "") or "", mail_date)
         if not person:
             person = self._owner_by_sender(sender)
         # 去重保序：反查结果可能就等于 OPS_OWNER_EMAIL（同一个人），
         # 不去重会让企微对同一人发两条、也让「只发给洋」的判据出现两个同值元素。
         return list(dict.fromkeys([x for x in (person, OPS_OWNER_EMAIL) if x]))
 
-    def _owner_by_train(self, train_no: str):
-        """班列号前缀 → 承运公司 → 负责人。
+    def _owner_by_train(self, train_no: str, mail_date: str = ""):
+        """班列号（可带年份）→ 承运公司 → 负责人；跨年同号按班列号年份消歧。
 
-        派生规则（不新增表，只用 records.班列号 的现有取值）：库内班列号形如
-        `WB943`，邮件侧可能带也可能不带 `WB` 前缀 ⇒ 两侧都归一成「去掉前缀 WB 的
-        数字段」，相等即命中；另允许库内值以该数字段结尾（覆盖 `WB1` 这类）。命中
-        记录的 开票子公司名称（已过 COMPANY_ALIAS）→ get_responsible_person。
+        两侧都取末段连续数字比对（库内 `2026-WB943`、邮件侧 `943` 或 `WB943` 都能命中）。
+        多候选时按「班列号前 4 位与邮件日期年份的差」升序取最近的一条；年份无效
+        （库内旧格式或无 mail_date）的候选按任务书口径排最后 / 取年份最新。
         """
         text = (train_no or "").strip().upper()
-        if not text:
+        dm = re.search(r"(\d+)\s*$", text)
+        if not dm:
             return None
-        digits = text[2:] if text.startswith("WB") else text
-        if not digits:
-            return None
+        digits = dm.group(1)
+        md = (mail_date or "").strip()
+
+        cands = []   # [(absdiff, year_int, rec), ...]
         for rec in (self._chain_records() or []):
             lib = (rec.get("班列号") or "").strip().upper()
             if not lib:
                 continue
-            lib_digits = lib[2:] if lib.startswith("WB") else lib
+            lm = re.search(r"(\d+)\s*$", lib)
+            if not lm:
+                continue
+            lib_digits = lm.group(1)
             if lib_digits != digits and not lib_digits.endswith(digits):
                 continue
-            company = rec.get("company") or ""
-            if not company:
+            if not (rec.get("company") or ""):
                 continue
-            person = get_responsible_person(company)
+            # 🔴 年份只能取「班列号前 4 位」——_chain_records 的 dict 里没有「发班时间」
+            # （store.py:137-142 的 SELECT 不含该列）。迁移前库内 WB943 → 无年份，
+            # 走「无年份排最后」，行为与基线等价。
+            ym = re.match(r"^(\d{4})-WB", lib)
+            y_int = int(ym.group(1)) if ym else None
+            if y_int is None:
+                cands.append((10**9, 0, rec))
+            elif md[:4].isdigit() and len(md[:4]) == 4:
+                cands.append((abs(y_int - int(md[:4])), y_int, rec))
+            else:
+                cands.append((0, y_int, rec))   # mail_date 无效 → 按年份最新取
+
+        cands.sort(key=lambda t: (t[0], -t[1]))   # 差最小优先；同差取年份大
+        for _diff, _year, rec in cands:
+            person = get_responsible_person(rec.get("company") or "")
             if person:
                 return person
         return None

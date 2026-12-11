@@ -62,10 +62,14 @@ def resolve_destination(station_cn: str) -> str:
 
 
 def train_no_suffix(train_no: str) -> str:
-    """班列号取末段，用于文件名，如 'YXE-20260718-653' -> '653'。"""
+    """班列号取末段连续数字，用于文件名。
+
+    'YXE-20260718-653' -> '653'；'2026-WB653' -> '653'（不能取 WB653）。
+    """
     if not train_no:
         return ""
-    return str(train_no).split("-")[-1]
+    m = re.search(r"(\d+)\s*$", str(train_no))
+    return m.group(1) if m else ""
 
 
 def extract_cn(text: str) -> str:

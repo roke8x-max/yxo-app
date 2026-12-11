@@ -1,4 +1,6 @@
+import re
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from typing import List, Optional, Tuple
 
 from ..config import EmailType, CODE_NUM_RE
@@ -135,6 +137,28 @@ def route_waybill(row, records) -> RoutingResult:
     return route_draft(row, records)
 
 
+def _subject_year(row) -> str:
+    """从 row.raw_data['subject'] 取 YXO 班列 token 上的年份；取不到返回空串。
+
+    DSK 与运踪共用同一口径（YXO[- ]?YYYY[- ] → date YYYY- → 邮件 Date 头）。
+    """
+    raw = getattr(row, "raw_data", None) or {}
+    subject = (raw.get("subject") or "") if isinstance(raw, dict) else ""
+    year, _train = boxmatch.extract_train_number_with_year(subject)
+    if year:
+        return year
+    m = re.search(r'\bdate\s+(\d{4})-', subject, re.I)
+    if m:
+        return m.group(1)
+    date_hdr = raw.get("date") or ""
+    if date_hdr:
+        try:
+            return str(parsedate_to_datetime(str(date_hdr)).year)
+        except Exception:
+            pass
+    return ""
+
+
 def route_dsk(row, records) -> RoutingResult:
     box = (row.container_no or "").strip()
     if not box:
@@ -147,7 +171,7 @@ def route_dsk(row, records) -> RoutingResult:
         # 告警里才能分清「邮件没班列号」和「双键查无」——两者处理方式不同。
         return RoutingResult("", None, [], [], "no_train_no", False)
 
-    level, rec, _c = boxmatch.match_dsk(records, box, train)
+    level, rec, _c = boxmatch.match_dsk(records, box, train, _subject_year(row))
     return _result_from(level, rec)
 
 
