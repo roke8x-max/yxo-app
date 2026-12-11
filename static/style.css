@@ -250,6 +250,62 @@ body {
   transition: var(--transition);
 }
 .year-sel:hover, .year-sel:focus { border-color: var(--primary); color: var(--primary); }
+/* 年份胶囊 + 月份浮层（重做年份下拉；旧 .year-sel / .month-chip 样式保留不删） */
+.year-chip-wrap { position: relative; display: inline-flex; }
+.year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 15px 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.35;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+.year-chip::before {
+  content: "";
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--year-color, var(--primary));
+}
+.year-chip:hover, .year-chip-wrap.open .year-chip {
+  border-color: var(--year-color, var(--primary));
+  color: var(--year-color, var(--primary));
+}
+.year-chip.active {
+  background: var(--year-color, var(--primary));
+  border-color: var(--year-color, var(--primary));
+  color: #fff;
+}
+.year-chip.active::before { background: #fff; }
+.year-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 108px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,0.12));
+}
+.year-pop-item {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.year-pop-item:hover { background: var(--primary-soft); color: var(--primary); }
+.year-pop-item.active { background: var(--primary); color: #fff; font-weight: 600; }
 .month-chip.active {
   background: var(--primary);
   border-color: var(--primary);

@@ -626,7 +626,28 @@ function monthsFromData() {
   DATA.forEach((r) => { const m = monthOf(r); if (m) s.add(m); });
   return [...s].sort().reverse();  // 降序：最新月份在前
 }
-let _selYear = "";   // 月份条当前选中的年份（跨年支持；空 = 自动取最新年/当前筛选月所在年）
+let _selYear = "";   // 月份条当前选中的年份（空 = 自动取最新年/当前筛选月所在年）
+/* 年份胶囊色板：按 years 数组下标取色，不按具体年份写死（2028 自动有新色）。 */
+const YEAR_CHIP_COLORS = ["#0f6e56", "#3563a8", "#a8561f", "#7048a8", "#b23a6a", "#4d7f2a", "#8a6a20"];
+let _yearPopTimer = null;
+let _yearPopDocBound = false;
+function _closeYearPops(except) {
+  document.querySelectorAll(".year-chip-wrap").forEach((w) => {
+    if (w !== except) {
+      const p = w.querySelector(".year-pop");
+      if (p) p.style.display = "none";
+      w.classList.remove("open");
+    }
+  });
+}
+function _hideYearPopLater(wrap) {
+  clearTimeout(_yearPopTimer);
+  _yearPopTimer = setTimeout(() => {
+    const p = wrap.querySelector(".year-pop");
+    if (p) p.style.display = "none";
+    wrap.classList.remove("open");
+  }, 150);
+}
 function renderMonthTabs() {
   const bar = document.getElementById("monthBar");
   if (!bar) return;
@@ -638,30 +659,61 @@ function renderMonthTabs() {
   const months = monthsFromData();
   const years = [...new Set(months.map((m) => m.slice(0, 4)))].sort().reverse();
 
-  // 年份选项：数据里只有一个年份时不显示，跨年后自动出现
-  if (years.length > 1) {
-    if (!_selYear || !years.includes(_selYear)) {
-      _selYear = (STATE.month && years.includes(STATE.month.slice(0, 4))) ? STATE.month.slice(0, 4) : years[0];
-    }
-    const ysel = el("select", { class: "year-sel", title: "选择年份" });
-    years.forEach((y) => ysel.appendChild(el("option", { value: y, text: y + "年" })));
-    ysel.value = _selYear;
-    ysel.onchange = (e) => { _selYear = e.target.value; renderMonthTabs(); };
-    bar.appendChild(ysel);
-  } else {
-    _selYear = years[0] || "";
+  // 单年份也胶囊化：年份只用于给胶囊排序/取色，不再有年份下拉 + 平铺月份。
+  if (!_selYear || !years.includes(_selYear)) {
+    _selYear = (STATE.month && years.includes(STATE.month.slice(0, 4))) ? STATE.month.slice(0, 4) : (years[0] || "");
   }
 
   const allBtn = el("span", { class: "month-chip" + (STATE.month ? "" : " active"), text: "全部" });
   allBtn.onclick = () => setMonth("");
   bar.appendChild(allBtn);
-  months.filter((m) => !_selYear || m.slice(0, 4) === _selYear).forEach((m) => {
-    const label = m.slice(5).replace(/^0/, "") + "月";
-    const btn = el("span", { class: "month-chip" + (STATE.month === m ? " active" : ""), text: label });
-    btn.title = m;
-    btn.onclick = () => setMonth(m);
-    bar.appendChild(btn);
+
+  years.forEach((y, idx) => {
+    const yMonths = months.filter((m) => m.slice(0, 4) === y);
+    const inYear = !!STATE.month && STATE.month.slice(0, 4) === y;
+    const caption = y + "年" + (inYear ? " · " + Number(STATE.month.slice(5, 7)) + "月" : "");
+    const color = YEAR_CHIP_COLORS[idx % YEAR_CHIP_COLORS.length];
+    const wrap = el("div", { class: "year-chip-wrap" });
+    const chip = el("span", { class: "year-chip" + (inYear ? " active" : ""), text: caption });
+    chip.style.setProperty("--year-color", color);
+    const pop = el("div", { class: "year-pop" });
+    pop.style.display = "none";
+
+    const showPop = () => { clearTimeout(_yearPopTimer); _closeYearPops(wrap); pop.style.display = "block"; wrap.classList.add("open"); };
+    const hidePop = () => _hideYearPopLater(wrap);
+    wrap.addEventListener("mouseenter", showPop);
+    wrap.addEventListener("mouseleave", hidePop);
+    pop.addEventListener("mouseenter", () => clearTimeout(_yearPopTimer));
+    pop.addEventListener("mouseleave", hidePop);
+    // 点击也能展开（触屏兜底）；再次点击收起。
+    chip.onclick = (e) => {
+      e.stopPropagation();
+      if (pop.style.display === "block") { pop.style.display = "none"; wrap.classList.remove("open"); }
+      else showPop();
+    };
+
+    const popAll = el("div", { class: "year-pop-item" + (STATE.month ? "" : " active"), text: "全部" });
+    popAll.onclick = () => setMonth("");
+    pop.appendChild(popAll);
+    yMonths.forEach((m) => {
+      const label = m.slice(5).replace(/^0/, "") + "月";
+      const item = el("div", { class: "year-pop-item" + (STATE.month === m ? " active" : ""), text: label });
+      item.title = m;
+      item.onclick = () => setMonth(m);
+      pop.appendChild(item);
+    });
+
+    wrap.appendChild(chip);
+    wrap.appendChild(pop);
+    bar.appendChild(wrap);
   });
+
+  if (!_yearPopDocBound) {
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".year-chip-wrap")) _closeYearPops(null);
+    });
+    _yearPopDocBound = true;
+  }
 }
 function setMonth(m) {
   STATE.month = m;
@@ -1667,6 +1719,10 @@ function loadUserState() {
       colWidths: {}, rowHeights: {}, page: 0, pageSize: 100,
     }, s);
     if (!STATE.group_field) STATE.group_field = META.groupable[0];
+    // 老 state 兼容：两位月份（如 "12"）不是 YYYY-MM，按「全部月份」处理
+    if (typeof s.dashMonth === "string") DASH_MONTH = s.dashMonth;
+    if (typeof s.dashYear === "string") DASH_YEAR = s.dashYear;
+    normalizeDashMonth();
   }).catch(() => {});
 }
 
@@ -2241,7 +2297,10 @@ function setTrainType(t) {
 let DASH = [];
 let DASH_CHIP = "全部";
 let DASH_YEAR = "";
-let DASH_MONTH = "";
+let DASH_MONTH = "";   // YYYY-MM；老 state 里的两位月份视为「全部月份」
+function normalizeDashMonth() {
+  if (/^\d{2}$/.test(DASH_MONTH || "")) DASH_MONTH = "";
+}
 /* HTML 转义（innerHTML 拼接时必须用） */
 function esc(s) {
   return String(s == null ? "" : s)
@@ -2262,12 +2321,13 @@ function renderDashboard() {
 function getMonthFromDate(dateStr) {
   if (!dateStr) return null;
   const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return m[2];
+  if (m) return m[1] + "-" + m[2];
   const d = new Date(dateStr);
-  if (!isNaN(d.getTime())) return String(d.getMonth() + 1).padStart(2, "0");
+  if (!isNaN(d.getTime())) return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
   return null;
 }
 function populateDashDateFilters() {
+  normalizeDashMonth();
   const ysel = document.getElementById("dashYearSel");
   const msel = document.getElementById("dashMonthSel");
   if (ysel) {
@@ -2277,13 +2337,20 @@ function populateDashDateFilters() {
     ysel.value = ys.indexOf(curY) >= 0 ? curY : "";
   }
   if (msel) {
-    const months = Array.from(new Set(DASH.map((t) => getMonthFromDate(t.发班时间)).filter(Boolean))).sort();
+    // 按当前选中年份过滤；全部年份时选项文字带年份，避免 2026-12 / 2027-12 合并成一个「12 月」
+    const months = Array.from(new Set(DASH.map((t) => getMonthFromDate(t.发班时间)).filter(Boolean)))
+      .filter((mm) => !DASH_YEAR || mm.slice(0, 4) === String(DASH_YEAR))
+      .sort().reverse();
     const curM = DASH_MONTH;
-    msel.innerHTML = '<option value="">全部月份</option>' + months.map((m) => '<option value="' + esc(m) + '">' + esc(m) + ' 月</option>').join("");
+    msel.innerHTML = '<option value="">全部月份</option>' + months.map((mm) => {
+      const label = DASH_YEAR ? (Number(mm.slice(5)) + " 月") : mm;
+      return '<option value="' + esc(mm) + '">' + esc(label) + '</option>';
+    }).join("");
     msel.value = months.indexOf(curM) >= 0 ? curM : "";
   }
 }
 function renderDash() {
+  normalizeDashMonth();
   let list = DASH.filter((t) => {
     if (DASH_CHIP === "未发运") return t.status === "未发运";
     if (DASH_CHIP === "已发运") return t.status === "已发运";
