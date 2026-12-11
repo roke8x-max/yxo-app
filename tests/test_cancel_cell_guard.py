@@ -307,4 +307,5 @@ def test_frontend_asset_version_bumped():
     assert "app.js?v=20260805copy" not in html
     # 2026-10-26：任务 02 bump 到 20261026pw（旧值进「不能出现」名单，判据只收紧不放松）
     assert "app.js?v=20261023chpw" not in html
-    assert "app.js?v=20261026pw" in html
+    assert "app.js?v=20261026pw" not in html
+    assert "app.js?v=20261210cy" in html
