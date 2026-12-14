@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from typing import List, Dict, Any, Optional
 import json
+from email.utils import parsedate_to_datetime
 
 from mailbots_next import config
 from mailbots_next.config import (
@@ -64,6 +65,9 @@ from mailbots_next.core import (
 )
 # 任务 12：复制归档 / 每日核对删除（独立模块，不参与 core 的 __init__ 汇总导出）
 from mailbots_next.core import archive
+# 任务 44：告警负责人按班列年份消歧——年份口径与 DSK 同源（YXO token），不从
+# core/__init__ 汇总导出里取（该处未导出 extract_train_number_with_year）。
+from mailbots_next.core import boxmatch
 # 任务 13：发件人域规范化 —— 与 core/extractors/draft.py 共用同一份实现，
 # 不许在本文件里再写一遍（两份实现早晚漂移，只改一处 = 白改）。
 from mailbots_next.core.sender_addr import normalize_sender_domain
@@ -1020,7 +1024,26 @@ class MailProcessor:
 
         🔴 禁止用「箱号所属记录的公司」反查（箱号查不到时本来就没有记录可查）。
         """
-        mail_date = getattr(row, "email_date", "") or getattr(row, "date", "") or ""
+        # 任务 44：年份优先取主题 YXO token（与 Bug1 同口径：Date 头年份 ≠ 班列年份），
+        # 取不到才退回邮件日期，且 RFC822 Date 头必须归一化成 YYYY-MM-DD。
+        _raw = getattr(row, "raw_data", None)
+        _raw = _raw if isinstance(_raw, dict) else {}
+        _subject = (_raw.get("subject") or "") if isinstance(_raw, dict) else ""
+        try:
+            _y, _ = boxmatch.extract_train_number_with_year(_subject)
+        except Exception:
+            _y = None
+        if _y:
+            _md = str(_y)                      # '2026'；_owner_by_train 只取 md[:4]，天然是年份
+        else:
+            _md = getattr(row, "email_date", "") or _raw.get("date", "") or ""
+            _md = str(_md) if _md else ""
+            if _md and not (_md[:4].isdigit() and len(_md[:4]) == 4):
+                try:
+                    _md = str(parsedate_to_datetime(_md).date())   # RFC822 → YYYY-MM-DD
+                except Exception:
+                    _md = ""
+        mail_date = _md
         person = self._owner_by_train(getattr(row, "train_no", "") or "", mail_date)
         if not person:
             person = self._owner_by_sender(sender)
