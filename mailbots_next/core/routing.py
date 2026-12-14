@@ -171,7 +171,12 @@ def route_dsk(row, records) -> RoutingResult:
         # 告警里才能分清「邮件没班列号」和「双键查无」——两者处理方式不同。
         return RoutingResult("", None, [], [], "no_train_no", False)
 
-    level, rec, _c = boxmatch.match_dsk(records, box, train, _subject_year(row))
+    # 任务 44：DSK 只认主题 YXO token 上的班列年份，不共用运踪的三段兜底
+    # （邮件 Date 头年份 ≠ 班列年份，跨年到件时会命中次年同号班列 ⇒ 错发）。
+    _raw = getattr(row, "raw_data", None) or {}
+    _subject = (_raw.get("subject") or "") if isinstance(_raw, dict) else ""
+    _year, _ = boxmatch.extract_train_number_with_year(_subject)
+    level, rec, _c = boxmatch.match_dsk(records, box, train, _year or "")
     return _result_from(level, rec)
 
 
