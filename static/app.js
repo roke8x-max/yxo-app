@@ -591,6 +591,14 @@ function refreshSortBadges() {
   });
 }
 
+/* 专列卡片班列号显示：YYYY-WB### -> WB###（仅用于显示；内部值仍用完整班列号）
+   兼容 3/4 位流水与大小写；不符合该格式的值原样返回。 */
+function trainShortLabel(train) {
+  const s = String(train == null ? "" : train);
+  const m = s.match(/^\d{4}-(WB\d{3,4})$/i);
+  return m ? m[1] : s;
+}
+
 function monthOf(r) {
   // 月份筛选口径（2026-10-16 洋定）：按班列发运时间（发班时间）归月。
   // 「台账月份」退为数据统计辅助字段，不再参与月份筛选。
@@ -2413,7 +2421,7 @@ function buildTrainCard(t) {
   /* ---- 头部（点任意处展开异常箱） ---- */
   const head = el("div", { class: "head", title: "点击展开 / 收起异常箱" });
 
-  head.appendChild(el("div", { class: "bl", text: t.train + (t.year && t.year !== "未知" ? " · " + t.year : "") }));
+  head.appendChild(el("div", { class: "bl", text: trainShortLabel(t.train) + (t.year && t.year !== "未知" ? " · " + t.year : "") }));
 
   const meta = el("div", { class: "meta" });
   const metaItem = (k, v) => el("div", {}, el("span", { class: "mut", text: k }), el("b", { text: v || "—" }));
