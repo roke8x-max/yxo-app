@@ -1313,7 +1313,8 @@ def _mail_overview():
     return {"ok": True,
             "pool": pool, "errors": errors, "manual": manual,
             "today_forwarded": _forward_log_today(),
-            "today_unclassified": unclassified}
+            "today_unclassified": unclassified,
+            "notices": _mailbot_post("/internal/notice/list", {})[0]}
 
 
 @admin_bp.route("/api/mailbot/pool")
@@ -1368,6 +1369,12 @@ def api_mailbot_action():
             item["id"] = int(body.get("id"))
         except (TypeError, ValueError):
             return jsonify({"ok": False, "msg": "缺少有效 id"}), 400
+    elif action == "ack_notice":
+        internal = "/internal/notice/ack"
+        key = str(body.get("id") or "")
+        if not key.startswith("inbox:"):
+            return jsonify({"ok": False, "msg": "该通知项请在邮件待处理页处置"}), 400
+        item["id"] = key
     else:
         return jsonify({"ok": False, "msg": "未知操作"}), 400
     resp, status = _mailbot_post(internal, item)
@@ -1396,7 +1403,10 @@ def api_dashboard_summary():
                     "today_unclassified": overview["today_unclassified"],
                     "pool_items": overview["pool"].get("items", []),
                     "error_items": overview["errors"].get("items", []),
-                    "manual_items": overview["manual"].get("items", [])})
+                    "manual_items": overview["manual"].get("items", []),
+                    "notices": overview["notices"].get("items", []),
+                    "notice_counts": overview["notices"].get("counts", {}),
+                    "overdue_unread": overview["notices"].get("counts", {}).get("overdue_unread", 0)})
 
 
 

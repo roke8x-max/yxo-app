@@ -1335,6 +1335,7 @@ def stop_pollers():
 # 所有路径均 POST、共用 X-Forward-Secret；状态机仍只有 dedup 三态，禁止第四种。
 _INTERNAL_ADMIN_PATHS = {
     "/internal/forward",
+    "/internal/notice/list", "/internal/notice/ack",
     "/internal/pool/list", "/internal/pool/retry", "/internal/pool/close",
     "/internal/errors/list", "/internal/errors/resolve", "/internal/errors/retry",
     "/internal/manual/list", "/internal/manual/resolve",
@@ -1589,6 +1590,21 @@ def _dispatch_admin(path, data):
         resolve_manual(mid)
         _audit_admin(data, "manual.resolve", f"manual_queue:{mid}", "ok", "标记已处理")
         return _admin_json(200, {"ok": True, "msg": "已标记已处理"})
+
+    if path == "/internal/notice/list":
+        from mailbots_next.core import watch_notice
+        items = watch_notice.list_items(limit=int(data.get("limit") or 200))
+        _audit_admin(data, "notice.list", "watch_notice", "ok")
+        return _admin_json(200, {"ok": True, "items": items,
+                                "counts": watch_notice.notice_counts(items)})
+    if path == "/internal/notice/ack":
+        from mailbots_next.core import watch_notice
+        key = str(data.get("id") or "")
+        if not key.startswith("inbox:"):
+            return _admin_json(400, {"ok": False, "msg": "该通知项请在邮件待处理页处置"})
+        ok = watch_notice.ack(key, str(data.get("who") or ""))
+        _audit_admin(data, "notice.ack", f"watch_notice:{key}", "ok" if ok else "skip")
+        return _admin_json(200, {"ok": ok, "msg": "已标记已处理" if ok else "未找到该 id"})
 
     return _admin_json(404, {"ok": False, "msg": "Not Found"})
 
@@ -2609,6 +2625,10 @@ def main():
     poll_secs = max(1, _clamp_poll_secs(poll_secs, "--poll-secs/INGEST_POLL_SEC"))
     start_pollers(processor, poll_secs=poll_secs)
     start_inbound_server()
+
+    from mailbots_next.core import inbox_watch
+    threading.Thread(target=inbox_watch.run_watch_loop,
+                     args=(_shutdown_event,), daemon=True, name="watch-notice").start()
 
     sweeper_thread = threading.Thread(target=run_sweeper, daemon=True)
     sweeper_thread.start()
