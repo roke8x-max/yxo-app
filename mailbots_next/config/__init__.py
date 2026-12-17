@@ -57,6 +57,10 @@ from .settings import (
     CONTAINER_RE,
     CODE_RE,
     CODE_NUM_RE,
+    WATCH_ACCOUNT,
+    WATCH_FOLDERS,
+    WATCH_POLL_SEC,
+    WATCH_OVERDUE_SEC,
 )
 
 from .types import (

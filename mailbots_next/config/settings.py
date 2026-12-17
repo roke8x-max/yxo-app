@@ -224,6 +224,18 @@ IDLE_GROUPS = {
     },
 }
 
+# ---- 任务46：站内通知 / 超期未读监控 ----
+# 只读扫描洋本人邮箱的 3 个夹；不进 IDLE_GROUPS，不碰水位线，不标已读。
+WATCH_ACCOUNT = "maoxiaoyang@cqtransit.com"
+WATCH_FOLDERS = [
+    ("INBOX", "INBOX"),
+    ("太平洋", "&WSpec20L-"),
+    ("港九港铁", "&bi9OXW4vlME-"),
+]
+WATCH_POLL_SEC = 60
+# 门槛 = 标已读批量周期与告警宽限取大 + 一个收信轮询周期；由计算式得出，不写死数字。
+WATCH_OVERDUE_SEC = max(MARK_SEEN_FLUSH_SEC, ALARM_GRACE_SEC) + INGEST_POLL_SEC
+
 RESPONSIBLE_COMPANY_COL = "开票子公司名称"
 
 COMPANY_ALIAS = {
