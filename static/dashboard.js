@@ -65,9 +65,10 @@ function applySnapshot(s){
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 /* 当前用户与「只看自己」口径：三队列 / 发班日历 / 运踪信息仅看自己的；站内通知可选只看自己 */
 let CUR_USER='';
-/* 公司 / 负责人 / 收件人唯一来源：/api/dashboard/snapshot 的 meta（后端读 bot_config.db，严禁前端手写映射） */
+/* 公司 / 负责人 / 收件人唯一来源：/api/dashboard/snapshot 的 meta（后端读 bot_config.db，严禁前端手写映射）
+   任务50 R9：未映射到负责人的公司不再兜底为当前用户（负责人真值由后端快照下发） */
 let OWNER_MAIL={},MAIL_OWNER={},COMPANY_OWNER={},COMPANY_MAIL={};
-const ownerOf=c=>COMPANY_OWNER[c]||CUR_USER;
+const ownerOf=c=>COMPANY_OWNER[c]||'';
 const mineCbx=(id,checked,disabled,label)=>`<label class="check"><button class="cbx" type="button" role="checkbox" aria-checked="${checked}" id="${id}" ${disabled?'disabled title="仅展示待我处理，其他人的不可见"':''}><span class="fill"></span><svg viewBox="0 0 18 18"><path d="M4.25 9.25 L7.25 12.25 L13.75 5.75"/></svg></button>${label}</label>`;
 /* ===== Toast Stack（最新固定在底部，旧卡向上重叠缩小，最多 3 个，悬停展开且缝隙可悬停） ===== */
 const toastIcons={success:'✓',info:'i',warning:'!',error:'✕'};
@@ -514,7 +515,7 @@ async function openMailDrawer(r){
       <div style="font-weight:600;margin-bottom:8px">正文</div>
       <div class="mail-body">${esc(mdInfo.body)||'<span class="sub">（正文为空）</span>'}</div>
       <div style="font-weight:600;margin:16px 0 8px">附件（${mdInfo.att.length}）</div>
-      ${mdInfo.att.map(a=>`<div class="mail-att"><span>📎</span><span style="flex:1">${esc(a.name)} <span class="sub">(${esc(a.type)})</span></span><button class="mini-btn" type="button" data-preview="${esc(a.name)}">在线预览</button></div>`).join('')||'<div class="empty">无附件</div>'}
+      ${mdInfo.att.map((a,i)=>`<div class="mail-att"><span>📎</span><span style="flex:1">${esc(a.name)} <span class="sub">(${esc(a.type)})</span></span><button class="mini-btn" type="button" data-preview-idx="${i}">在线预览</button></div>`).join('')||'<div class="empty">无附件</div>'}
     </div>
     <div id="mdEditView" hidden="">
       <div class="md-note" id="mdModeNote"></div>
@@ -534,7 +535,11 @@ async function openMailDrawer(r){
     $$('#mdMode button').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});
     syncMdFields();
   });
-  $$('[data-preview]',$('#mdDefaultView')).forEach(b=>b.addEventListener('click',()=>showToast('在线预览（占位入口）',b.dataset.preview+'：PDF / Excel 在线浏览需后端附件流与权限（R8 独立待办）','info')));
+  $$('[data-preview-idx]',$('#mdDefaultView')).forEach(b=>b.addEventListener('click',()=>{
+    const a=(mdInfo.att||[])[+b.dataset.previewIdx];
+    if(a&&a.token&&(a.preview==='pdf'||a.preview==='excel'))openAttPreview(a);
+    else showToast('无法在线预览',(a&&a.name?a.name+'：':'')+'仅支持 .pdf / .xls / .xlsx 在线预览','warning');
+  }));
   ['mdSubject','mdBody','mdTo','mdCc'].forEach(id=>$('#'+id).addEventListener('input',()=>{
     mdEdited[id.slice(2).toLowerCase()]=true;
     if(id==='mdTo'||id==='mdCc')syncMdClearBtns();
@@ -553,6 +558,31 @@ async function openMailDrawer(r){
     e.target.value='';
   };
   renderMdAtts();syncMdFields();
+}
+/* ===== 任务50 R8：附件在线预览（PDF 走内置文件流；Excel 走后端分页 HTML；均凭 HMAC token，不置 Seen） ===== */
+function fmtAttSize(n){
+  n=Number(n||0);
+  if(!isFinite(n)||n<=0)return '';
+  if(n>=1048576)return (n/1048576).toFixed(1)+' MB';
+  if(n>=1024)return Math.round(n/1024)+' KB';
+  return n+' B';
+}
+function openAttPreview(a){
+  if(!a||!a.token||!mdInfo||!mdInfo.ref){showToast('无法在线预览','缺少附件访问令牌，请重新打开邮件','error');return;}
+  const qs='token='+encodeURIComponent(a.token)+'&ref='+encodeURIComponent(mdInfo.ref);
+  $('#attvTitle').textContent='附件预览 · '+(a.name||'');
+  $('#attvMeta').innerHTML='<span class="nm">📎 '+esc(a.name||'')+'</span><span class="sub">'+esc(a.type||'')+(fmtAttSize(a.size)?' · '+fmtAttSize(a.size):'')+'</span>';
+  const body=$('#attvBody');
+  if(a.preview==='pdf'){
+    const href=_apiUrl('/api/dashboard/attachment_stream?'+qs);
+    body.innerHTML='<iframe class="attv-frame" title="PDF 预览：'+esc(a.name||'')+'" src="'+esc(href)+'"></iframe>';
+  }else if(a.preview==='excel'){
+    const href=_apiUrl('/api/dashboard/attachment_preview?'+qs);
+    body.innerHTML='<iframe class="attv-frame" title="Excel 预览：'+esc(a.name||'')+'" src="'+esc(href)+'"></iframe>';
+  }else{
+    body.innerHTML='<div class="empty">该附件类型暂不支持在线预览（仅支持 .pdf / .xls / .xlsx）</div>';
+  }
+  openOverlay($('#attPreviewModal'));
 }
 function resetHold(){
   holdSrc=null;cancelAnimationFrame(holdRaf);holdProgress=0;
@@ -636,7 +666,7 @@ function renderFwd(){
   $('#fwdBody').innerHTML=html;
 }
 $$('#fwdGroup button').forEach(b=>b.addEventListener('click',()=>{fwdGroup=b.dataset.g;$$('#fwdGroup button').forEach(x=>x.classList.toggle('active',x===b));renderFwd()}));
-const MODALS=['#fwdModal','#fwdHistoryModal','#todoAddModal','#todoHistoryModal','#unshippedModal','#trackingModal','#queueActionModal','#mailDrawer'];
+const MODALS=['#fwdModal','#fwdHistoryModal','#todoAddModal','#todoHistoryModal','#unshippedModal','#trackingModal','#queueActionModal','#mailDrawer','#attPreviewModal'];
 /* 对话框可访问性：打开时焦点移入首个可聚焦元素、背景滚动锁定、关闭后焦点归还触发元素；Tab 焦点陷阱见下方 keydown */
 let _overlayPrevFocus=null;
 const FOCUS_SEL='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -1370,25 +1400,26 @@ $$('#mainTabs .tab').forEach(b=>b.addEventListener('click',()=>{
 }));
 window.addEventListener('resize',moveTabSelection);
 
-/* ===== 运踪信息（本体只做展示；R6 判定 / R7 撤销为独立待办） =====
+/* ===== 运踪信息（任务50 R6：最新运踪时间/位置/未收天数/提示告警由后端 snapshot.tracking 判定下发；R7 撤销待主表改造） =====
    箱号 / 客编 / 负责公司 / 班列号 / 发班日期用主库数据；
-   在运判定 / 最新运踪位置 / 最新运踪邮件接收时间由邮件内容判定（R6 独立待办，未接入时显示占位） */
+   time / loc / days / level / delivered 由后端 dashboard_tracking 判定；delivered=1 的箱子后端已不再下发 */
 let TRACKING=[];
 let REF_DAY='';
-const deliveredBoxes=new Set();
 const dayNum=s=>Math.floor(new Date(String(s).slice(0,10)+'T00:00:00').getTime()/86400000);
 function trackRows(){
   const ref=dayNum(REF_DAY);
-  // 仅统计已发运班列（发班日期 <= 今天）且待我处理的在运箱子；发运前班列箱号、已标记送达的箱子不参与
-  return TRACKING.filter(x=>dayNum(x.depart)<=ref&&!deliveredBoxes.has(x.box)&&(!mineTracking||ownerOf(x.company)===CUR_USER)).map(x=>({
+  // 仅统计已发运班列且待我处理的在运箱子；已送达（后端过滤 + 本地即时收起）不展示
+  return TRACKING.filter(x=>!x.delivered&&(!mineTracking||ownerOf(x.company)===CUR_USER)&&(isNaN(dayNum(x.depart))||dayNum(x.depart)<=ref)).map(x=>({
     ...x,
-    // D-0：发运当天为 0 天未收，次日算 1 天；从发班日与最新运踪日中较晚者起算
-    days:Math.max(0,ref-Math.max(dayNum(x.depart),isNaN(dayNum(x.time))?0:dayNum(x.time)))
+    // 后端下发 days（R6 统一口径）；演示态无该字段时按同公式回退
+    days:typeof x.days==='number'?x.days:Math.max(0,ref-Math.max(dayNum(x.depart),isNaN(dayNum(x.time))?0:dayNum(x.time))),
+    level:x.level||''
   })).sort((a,b)=>b.days-a.days||a.box.localeCompare(b.box));
 }
 function trackLevel(d){return d>10?'alarm':d>5?'notice':'normal'}
-function trackTag(d){
-  const lv=trackLevel(d);
+function levelOf(x){const lv=x&&x.level;return lv==='alarm'?'alarm':lv==='notice'?'notice':'normal'}
+function trackTag(d, level){
+  const lv=(level==='alarm'||level==='notice')?level:trackLevel(d);
   return lv==='alarm'?'<span class="tk-dot alarm" title="超 10 天无运踪（告警）"></span>':lv==='notice'?'<span class="tk-dot notice" title="超 5 天无运踪（提示）"></span>':'<span class="tk-dot normal" title="正常"></span>';
 }
 function codeTd(code){
@@ -1406,18 +1437,18 @@ function renderTracking(){
     return;
   }
   const rows=trackRows();
-  const notice=rows.filter(x=>trackLevel(x.days)==='notice').length,alarm=rows.filter(x=>trackLevel(x.days)==='alarm').length;
+  const notice=rows.filter(x=>levelOf(x)==='notice').length,alarm=rows.filter(x=>levelOf(x)==='alarm').length;
   $('#tkAll').textContent=rows.length;$('#tkNotice').textContent=notice;$('#tkAlarm').textContent=alarm;
   $('#trackingSummary').textContent='提示 '+notice+' · 告警 '+alarm;
   $('#tkMineInfo').textContent='共 '+rows.length+' 条待我处理';
-  const shown=trackFilter==='all'?rows:rows.filter(x=>trackLevel(x.days)===trackFilter);
+  const shown=trackFilter==='all'?rows:rows.filter(x=>levelOf(x)===trackFilter);
   // 充分利用整卡宽度，两行展示全部字段，不截断箱号/班列/位置
   $('#trackingList').innerHTML=shown.length?shown.map(x=>{
-    const lv=trackLevel(x.days);
+    const lv=levelOf(x);
     return `<div class="track-item ${lv==='normal'?'':lv}" data-box="${esc(x.box)}">
-      <div class="track-top">${trackTag(x.days)}<span class="track-box">${esc(x.box)}</span><span class="code-cell"><button class="code-link" type="button" data-goto="${esc(x.code)}">${esc(x.code)}</button><button class="copy-btn" type="button" data-copy="${esc(x.code)}" aria-label="复制客编" title="复制客编">${COPY_SVG}</button></span><button class="mini-btn" type="button" data-delivered="${esc(x.box)}">已送达</button><span class="track-age">${x.days===0?'今天':x.days+' 天未收'}</span></div>
+      <div class="track-top">${trackTag(x.days,x.level)}<span class="track-box">${esc(x.box)}</span><span class="code-cell"><button class="code-link" type="button" data-goto="${esc(x.code)}">${esc(x.code)}</button><button class="copy-btn" type="button" data-copy="${esc(x.code)}" aria-label="复制客编" title="复制客编">${COPY_SVG}</button></span><button class="mini-btn" type="button" data-delivered="${esc(x.box)}">已送达</button><span class="track-age">${x.days===0?'今天':x.days+' 天未收'}</span></div>
       <div class="track-sub"><span>${esc(x.company)}</span><span>·</span><span>所属班列 ${esc(x.train)}</span><span>·</span><span>发班 ${x.depart}</span><span>·</span><span>最新运踪 ${esc(x.time||'—')}</span></div>
-      <div class="track-loc"><span class="k">最新运踪位置：</span>${esc(x.loc||'（运踪邮件尚未接入 · R6 独立待办）')}</div>
+      <div class="track-loc"><span class="k">最新运踪位置：</span>${esc(x.loc||'—')}</div>
     </div>`;
   }).join(''):'<div class="empty">该分类暂无箱子</div>';
   bindCodeActions($('#trackingList'));bindDeliveredActions($('#trackingList'));
@@ -1433,18 +1464,26 @@ function renderTkModal(){
   const rs=rows.filter(x=>(!q||x.code.toLowerCase().includes(q)||x.box.toLowerCase().includes(q)||x.train.toLowerCase().includes(q))
     &&(!tkCompany||x.company===tkCompany)&&(!tkTrain||x.train===tkTrain)
     &&(!tkRange||(x.depart>=tkRange.start&&x.depart<=tkRange.end)));
-  $('#tkStatus').textContent='共 '+rs.length+' 条（范围共 '+rows.length+' 条 · 提示 '+rows.filter(x=>trackLevel(x.days)==='notice').length+' · 告警 '+rows.filter(x=>trackLevel(x.days)==='alarm').length+'）';
+  $('#tkStatus').textContent='共 '+rs.length+' 条（范围共 '+rows.length+' 条 · 提示 '+rows.filter(x=>levelOf(x)==='notice').length+' · 告警 '+rows.filter(x=>levelOf(x)==='alarm').length+'）';
   $('#tkModalBody').innerHTML=rs.length?`<table class="tk-modal-table"><thead><tr><th>分类</th><th>箱号</th><th>客编</th><th>负责公司</th><th>所属班列</th><th>发班日期</th><th>最新运踪时间</th><th>未收运踪</th><th>最新运踪位置</th><th>操作</th></tr></thead><tbody>${
-    rs.map(x=>`<tr class="track-row ${trackLevel(x.days)}" data-box="${esc(x.box)}"><td>${trackTag(x.days)}</td><td>${esc(x.box)}</td>${codeTd(x.code)}<td>${esc(x.company)}</td><td>${esc(x.train)}</td><td>${x.depart}</td><td>${esc(x.time||'—')}</td><td>${x.days===0?'今天':x.days+' 天未收'}</td><td class="loc">${esc(x.loc||'—')}</td><td><button class="mini-btn" type="button" data-delivered="${esc(x.box)}">已送达</button></td></tr>`).join('')
+    rs.map(x=>`<tr class="track-row ${levelOf(x)}" data-box="${esc(x.box)}"><td>${trackTag(x.days,x.level)}</td><td>${esc(x.box)}</td>${codeTd(x.code)}<td>${esc(x.company)}</td><td>${esc(x.train)}</td><td>${x.depart}</td><td>${esc(x.time||'—')}</td><td>${x.days===0?'今天':x.days+' 天未收'}</td><td class="loc">${esc(x.loc||'—')}</td><td><button class="mini-btn" type="button" data-delivered="${esc(x.box)}">已送达</button></td></tr>`).join('')
   }</tbody></table>`:'<div class="empty">没有符合条件的运踪记录</div>';
   bindCodeActions($('#tkModalBody'));bindDeliveredActions($('#tkModalBody'));
 }
 function bindDeliveredActions(root){
-  $$('[data-delivered]',root).forEach(b=>b.addEventListener('click',e=>{
+  $$('[data-delivered]',root).forEach(b=>b.addEventListener('click',async e=>{
     e.stopPropagation();
-    const box=b.dataset.delivered;deliveredBoxes.add(box);
+    const box=b.dataset.delivered;
+    const row=TRACKING.find(x=>x.box===box)||{};
+    b.disabled=true;
+    let resp=null;
+    try{resp=await apiPost('/api/dashboard/tracking_delivered',{op:'deliver',code:row.code||'',box})}
+    catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
+    b.disabled=false;
+    if(!resp||!resp.ok){showToast('标记送达失败：'+box,(resp&&resp.reason)||'请稍后重试','error');return;}
+    TRACKING=TRACKING.map(x=>x.box===box?Object.assign({},x,{delivered:true}):x);
     renderTracking();renderTkModal();
-    showToast('已标记送达：'+box,'已关闭该箱运踪展示；后续可在订舱数据主表「客编+箱号」全生命周期处撤销','success');
+    showToast('已标记送达：'+box,'已关闭该箱运踪展示并保存（撤销入口待主表改造后开放）','success');
   }));
 }
 function openTkOptPop(kind){

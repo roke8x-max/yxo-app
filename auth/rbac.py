@@ -183,6 +183,12 @@ ROUTE_PERMISSIONS = {
     ("POST", "/api/dashboard/attachment_delete"): "record:read",
     ("POST", "/api/dashboard/mail_action"):      "record:read",
     ("POST", "/api/dashboard/todos"):            "record:read",
+    # 任务50：R6 运踪判定 / R8 附件只读文件流与 Excel 预览 / R9 manual enrichment（沿用 record:read）
+    ("POST", "/api/dashboard/tracking_delivered"):  "record:read",
+    ("GET", "/api/dashboard/attachment_stream"):     "record:read",
+    ("GET", "/api/dashboard/attachment_preview"):    "record:read",
+    ("GET", "/api/dashboard/station_dict"):          "record:read",
+    ("GET", "/api/dashboard/tracking_debug"):        "record:read",
 }
 
 # spec §6.1：模块加载时预构建，供「未登记 → 403」判定

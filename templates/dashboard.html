@@ -259,6 +259,14 @@
   </div>
 </aside>
 
+<!-- 模态（任务50 R8：邮件附件在线预览 · PDF 内置流 / Excel 后端分页 HTML） -->
+<div class="modal pop" id="attPreviewModal" role="dialog" aria-modal="true" aria-labelledby="attvTitle" hidden="" style="width:min(1180px,calc(100vw - 40px));height:min(88vh,840px)">
+  <div class="overlay-head"><h3 id="attvTitle">附件预览</h3><button class="close" aria-label="关闭" data-close="1" type="button">✕</button></div>
+  <div class="attv-meta" id="attvMeta"></div>
+  <div class="attv-body" id="attvBody"></div>
+  <div class="overlay-foot"><span class="attv-note" id="attvNote">只读在线预览（只读抓取，不置邮件已读）</span><button class="btn" data-close="1" type="button">关闭</button></div>
+</div>
+
 <!-- 模态（运踪信息：搜索 + 公司/班列号/日期范围筛选） -->
 <div class="modal pop" id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="tkModalTitle" hidden="" style="width:min(1240px,calc(100vw - 40px));height:min(84vh,760px)">
   <div class="overlay-head"><h3 id="tkModalTitle">运踪信息 · 在运箱子</h3><button class="close" aria-label="关闭" data-close="1" type="button">✕</button></div>
