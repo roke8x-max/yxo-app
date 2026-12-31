@@ -15,7 +15,8 @@
 html,body{height:100%;min-width:1280px;margin:0;overflow-x:auto;overflow-y:hidden;background:var(--canvas)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-[hidden]{display:none!important}
+/* 任务51 P1：通用 .hidden 类（whoSel 影子期下拉在 auth 模式下靠它隐藏，与原型一致） */
+.hidden{display:none!important}
 svg{display:block;flex:none}
 
 /* ===== Web D 壳层（沿用现有主站结构，无左侧栏） ===== */
@@ -148,10 +149,22 @@ tr:last-child td{border-bottom:0}
 .cal-day.has.departed .d{color:#0f7a64}
 .cal-day .cnt{font-size:10px;color:var(--primary-text);margin-top:auto;background:rgba(57,106,255,.11);border-radius:999px;padding:1px 7px;font-weight:600;letter-spacing:.02em;line-height:15px}
 .cal-day.has.departed .cnt{color:#0f7a64;background:rgba(22,160,133,.14)}
+/* 任务51 P10：专列 / 散舱配色（与蓝=未发班、绿=已发班区分的第三/第四色）；同日两类则双色拼接 */
+.cal-day.has.has-special{background:#f1edff;border-color:#d5c9ff}
+.cal-day.has.has-special:hover{background:#e4dcff}
+.cal-day.has.has-special .d{color:#5a3fd6}
+.cal-day.has.has-special .cnt{color:#5a3fd6;background:rgba(124,92,255,.13)}
+.cal-day.has.has-bulk{background:#fff5e3;border-color:#f3ddb0}
+.cal-day.has.has-bulk:hover{background:#ffedcf}
+.cal-day.has.has-bulk .d{color:#9a6205}
+.cal-day.has.has-bulk .cnt{color:#9a6205;background:rgba(242,165,26,.16)}
+.cal-day.has.has-special.has-bulk{background:linear-gradient(135deg,#f1edff 0 50%,#fff5e3 50% 100%);border-color:#d5c9ff}
 .cal-legend{display:flex;align-items:center;gap:14px;margin-top:10px;font-size:11px;color:var(--text-sub)}
 .cal-legend .lg{display:inline-flex;align-items:center;gap:6px}
 .cal-legend i{width:10px;height:10px;border-radius:3px;background:var(--primary-soft);border:1px solid #cbd8ff;display:inline-block}
 .cal-legend i.dep{background:#eaf8f3;border-color:#c4e8da}
+.cal-legend i.sp{background:#f1edff;border-color:#d5c9ff}
+.cal-legend i.bulk{background:#fff5e3;border-color:#f3ddb0}
 /* ===== 运踪信息（在运箱子最新运踪时间 / 位置 / 5天提示 10天告警） ===== */
 .track-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .track-tabs button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font:inherit;font-size:12px;color:var(--text-sub);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
@@ -172,6 +185,9 @@ tr:last-child td{border-bottom:0}
 .track-note{margin-top:8px;font-size:11px;color:var(--text-sub);line-height:17px}
 .tag.warn-soft{background:#fff1d6;color:#a66408}
 .tag.danger-soft{background:#ffe6e6;color:#c53030}
+/* 任务51 P10：班列记录抽屉里标注每班类型 */
+.tag.sp{background:#f1edff;color:#5a3fd6}
+.tag.bulk{background:#fff5e3;color:#9a6205}
 .tk-dot{width:10px;height:10px;border-radius:999px;display:inline-block;flex:none}
 .tk-dot.notice{background:#e8a93a;box-shadow:0 0 0 3px rgba(232,169,58,.16)}
 .tk-dot.alarm{background:#e05252;box-shadow:0 0 0 3px rgba(224,82,82,.16)}

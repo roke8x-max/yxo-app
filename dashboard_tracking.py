@@ -724,6 +724,27 @@ def load_state():
     return out
 
 
+def boxes_by_train(state=None):
+    """任务51 P6：只读映射——班列号（含数字索引）→ [{"code","box"}]。
+    来源为 dashboard_tracking_state（与运踪信息卡片 R6 判定同一套数据），只读、不写库、不改任何判定；
+    无映射的班列返回 {}（调用方留空展示，不回猜主库）。DB 不可用时返回 {}（不抛）。"""
+    try:
+        state = load_state() if state is None else (state or {})
+    except Exception:
+        return {}
+    out = {}
+    for (code, box), row in state.items():
+        train = str(row.get("train") or "").strip()
+        if not train:
+            continue
+        item = {"code": str(code or ""), "box": str(box or "")}
+        out.setdefault(train, []).append(item)
+        m = re.search(r"(\d{3,6})", train)
+        if m and m.group(1) != train:
+            out.setdefault(m.group(1), []).append(item)
+    return out
+
+
 def _state_by_box(state_map):
     out = {}
     for (code, box), row in (state_map or {}).items():

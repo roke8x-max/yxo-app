@@ -566,8 +566,12 @@ def _build_calendar(records):
         day = cal.setdefault(date, {})
         tr = day.get(train)
         if tr is None:
-            tr = {"train": train, "dest": str(r.get("目的站") or ""), "rows": []}
+            tr = {"train": train, "dest": str(r.get("目的站") or ""), "rows": [], "kind": ""}
             day[train] = tr
+        # 任务51 P10：班列带班列类型（专列/散舱），前端日历按类型配色；同班列多类型时归并标注
+        kind = str(r.get("班列类型") or "").strip()
+        if kind and kind not in (tr.get("kind") or ""):
+            tr["kind"] = (tr["kind"] + "/" + kind) if tr["kind"] else kind
         tr["rows"].append(_rec_to_ui(r))
     out = {}
     for date, trains in cal.items():
@@ -585,25 +589,28 @@ def _train_summary():
         return []
 
 
-def _build_unshipped(records):
-    trains = [t for t in _train_summary() if t.get("status") == "未发运"]
-    out = []
-    for t in trains:
-        train = str(t.get("train") or "")
-        year = str(t.get("year") or "")
-        rows = [_rec_to_ui(r) for r in records
-                if str(r.get("班列号") or "") == train
-                and (not year or str(r.get("发班时间") or "").startswith(year))
-                and str(r.get("班列类型") or "") == "专列"]
-        out.append({
-            "train": train,
-            "dest": str(t.get("目的站") or "") or next(
-                (str(r.get("dest") or "") for r in rows if r.get("dest")), ""),
-            "port": str(t.get("口岸") or ""),
-            "date": str(t.get("发班时间") or "")[:10],
-            "rows": rows,
-        })
-    return out
+def _build_unshipped(records, today=None):
+    """任务51 P3：未发运班列改主库口径——按主库 发班时间[:10] > 今天 聚合班列，
+    不筛班列类型（专列/散舱都算），_record_rows 已排除退舱/软删；口径与发班日历
+    （_build_calendar 按发班时间聚合）对齐，每行明细带客编/箱号，点开可查。"""
+    if today is None:
+        today = _today()
+    groups = {}
+    for r in records:
+        date = str(r.get("发班时间") or "")[:10]
+        train = str(r.get("班列号") or "").strip()
+        # 与 _build_calendar 同口径：无班列号的记录不构成「班列」，日历也不会展示
+        if not train or not re.match(r"^\d{4}-\d{2}-\d{2}$", date) or date <= today:
+            continue
+        key = (train, date)
+        g = groups.setdefault(key, {"train": train, "dest": "",
+                                    "port": "", "date": date, "rows": []})
+        if not g["dest"]:
+            g["dest"] = str(r.get("目的站") or "")
+        if not g["port"]:
+            g["port"] = str(r.get("口岸") or "")
+        g["rows"].append(_rec_to_ui(r))
+    return [groups[k] for k in sorted(groups, key=lambda k: (k[1], k[0]))]
 
 
 def _tracking_candidates(records, today):
@@ -818,6 +825,59 @@ def _fwd_history(day_start):
     rows = _legacy_rows(day_start=day_start) + _new_fwd_rows(day_start=day_start)
     rows.sort(key=lambda r: (r.get("date") or "", r.get("time") or ""), reverse=True)
     return rows[:500]
+
+
+def _train_digits(s):
+    """取班列号中的数字段（如 1127-1 → 1127），用于与 tracking_state 的 train 对齐。"""
+    m = re.search(r"(\d{3,6})", str(s or ""))
+    return m.group(1) if m else ""
+
+
+def _enrich_fwd_rows(rows):
+    """任务51 P6：运踪类转发记录补 train/箱摘要。映射唯一来源 dashboard_tracking_state
+    （与运踪信息卡片 R6 判定同一套数据），按（负责公司, 班列数字）聚合为
+    「train N · M 箱」摘要 + box_list（客编/箱号明细）；无映射留空、不回猜主库。
+    只读映射，不改转发记录本身口径与 R6 判定。"""
+    try:
+        fmap = dtrack.boxes_by_train() or {}
+    except Exception:
+        fmap = {}
+    out = []
+    idx = {}
+    for r in rows:
+        robot = str(r.get("robot") or "").strip()
+        code = str(r.get("code") or "").strip()
+        box = str(r.get("box") or "").strip()
+        tno = str(r.get("train") or "").strip()  # 新库 train_no；旧库恒空
+        digits = _train_digits(tno)
+        is_tracking = ("trac" in robot.lower()) or (not code and not box and digits)
+        if not is_tracking or not digits:
+            out.append(r)
+            continue
+        key = (str(r.get("company") or ""), digits)
+        boxes = []
+        for src in (fmap.get(tno) or fmap.get(digits) or []):
+            item = {"code": str(src.get("code") or ""), "box": str(src.get("box") or "")}
+            if item not in boxes:
+                boxes.append(item)
+        hit = idx.get(key)
+        if boxes and hit is not None:
+            # 同（公司, 班列）多封邮件：并入既有聚合行，时间取最早一封
+            hit["t"] = min(str(hit.get("t") or "99:99"), str(r.get("t") or "99:99"))
+            hit["time"] = hit["t"]
+            hit["date"] = min(str(hit.get("date") or ""), str(r.get("date") or ""))
+            continue
+        if boxes:
+            agg = dict(r)
+            agg["train_no"] = digits
+            agg["box_list"] = boxes
+            agg["box_count"] = len(boxes)
+            idx[key] = agg
+            out.append(agg)
+        else:
+            # 无映射：逐封保留原样（客编/箱号留空），不猜主库
+            out.append(r)
+    return out
 
 
 # ---------------------------------------------------------------- 待办持久化（yxo.db user_state）
@@ -2028,9 +2088,12 @@ def build_snapshot(user="", light=False):
     fwd_rows = _today_forward_rows(today)
     day_start = (now - timedelta(days=60)).strftime("%Y-%m-%d")
     fwd_history = _fwd_history(day_start)
+    # 任务51 P6：运踪类转发行补映射摘要；「今日已转发 N 封」按原始邮件数计，不受聚合影响
+    snap["counts"]["today_forwarded"] = len(fwd_rows)
+    fwd_rows = _enrich_fwd_rows(fwd_rows)
+    fwd_history = _enrich_fwd_rows(fwd_history)
     todos = _todos_load(current_user, today)
     snap["counts"]["unshipped_trains"] = len(unshipped)
-    snap["counts"]["today_forwarded"] = len(fwd_rows)
     snap.update({
         "fwd_rows": fwd_rows, "fwd_history": fwd_history, "calendar": calendar,
         "unshipped": unshipped, "tracking": tracking, "batches": batches,
@@ -2224,7 +2287,7 @@ def register_routes(bp):
             text = str(body.get("text") or "").strip()
             if not text:
                 return jsonify({"ok": False, "reason": "待办内容不能为空"}), 400
-            items.insert(0, {"id": int(datetime.now().timestamp() * 1000), "text": text[:200],
+            items.insert(0, {"id": int(datetime.now().timestamp() * 1000), "text": text[:500],
                              "done": False, "date": today, "archived": False})
         elif op == "toggle":
             tid = body.get("id")
