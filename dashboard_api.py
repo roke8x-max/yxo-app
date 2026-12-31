@@ -13,6 +13,15 @@
   POST /api/dashboard/mail_action        N4  处置台动作（立即重判 / 重试转发 / 标记已处理 / 转人工 / 确认放行 / 退回重判）
   POST /api/dashboard/todos              手写待办持久化（add / toggle / delete）
 
+任务 50 增量（R6 / R8 / R9；R7 移出待主表改造）：
+  GET  /api/dashboard/snapshot           tracking 每条补 time/loc/days/level/delivered；manual 行补公司/负责人真值
+  POST /api/dashboard/tracking_delivered R6「已送达」（op=deliver；op=undo 预留给后续 R7）
+  GET  /api/dashboard/attachment_stream  R8 附件只读文件流（HMAC token + record:read + 白名单 + 10MB + Range，不置 Seen）
+  GET  /api/dashboard/attachment_preview R8 Excel 后端转 HTML 分页预览（PDF 走浏览器内置/attachment_stream）
+  GET  /api/dashboard/station_dict       中俄英站名别名字典（Issue #89）
+  GET  /api/dashboard/tracking_debug     按箱号返回运踪状态（验收反证用）
+  GET  /api/dashboard/mail_detail        N1 att[] 增量返回 HMAC 签名 token（R8）
+
 数据源：
   - 通知 / 三队列：8765 内部接口（X-Forward-Secret），主站不 import mailbots_next 的业务写路径；
     读 bot_config.db（只读）取公司收件人与负责人；读 yxo.db（只读）取主库记录 / 舱单批次 / 待办。
@@ -22,18 +31,24 @@ import base64
 import email
 import email.policy
 import hashlib
+import hmac
+import html as _html
 import imaplib
+import io
 import json
 import os
 import re
 import smtplib
 import sqlite3
+import time
+import urllib.parse
 import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 
 import config
+import dashboard_tracking as dtrack
 
 # 负责人邮箱 → 中文姓名（全仓唯一映射表 WeComNotifier._WECOM_NAME_BY_EMAIL 的同值镜像；
 # 仅用于把 bot_config owner 行的 email 显示成姓名，公司 → 负责人关系永远从 bot_config 读）。
@@ -162,6 +177,12 @@ def _ref_decode(ref):
         return None
 
 
+def _ref_canon(ref_raw):
+    """把客户端传回的 ref 字符串规范化成后端可重算的同一串（R8 token 绑定用）。"""
+    ref = _ref_decode(ref_raw)
+    return _ref_encode(ref) if ref else ""
+
+
 def _mail_post(path, payload):
     from admin_api import _mailbot_post
     return _mailbot_post(path, payload)
@@ -227,6 +248,133 @@ def _owner_for_item(it, org, fallback_user):
     return owner_raw or fallback_user
 
 
+# ---------------------------------------------------------------- R9：manual 队列公司 / 负责人 enrichment
+# 唯一来源：dedup.db:error_queue（按 message_id 取 raw_hex / extra）；口径复用 46 号 _enrich/_mail_summary：
+#   - extra 里有 company / 负责公司 直接用（46 号 _mail_summary 同口径）；
+#   - 否则从 raw_hex 原始邮件正文/附件名匹配已知公司名，或用箱号/客编回查主库 records.开票子公司名称；
+#   - 负责人映射复用 48 号 load_org()（bot_config company/owner 行），无法判定时返回空串，不再按当前用户兜底。
+_BOX_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{4}\d{7}(?![A-Za-z0-9])")
+_CODE_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]{3,}")
+_REC_COMPANY_CACHE = {"path": None, "mtime": None, "box": {}, "code": {}, "names": set()}
+
+
+def _records_company_index():
+    """主库 records → {箱号: 公司} / {客户编码: 公司} / 公司名集合（带 mtime 缓存，只读）。"""
+    path = _yxo_path()
+    try:
+        mt = os.path.getmtime(path) if path else None
+    except Exception:
+        mt = None
+    if _REC_COMPANY_CACHE["path"] == path and _REC_COMPANY_CACHE["mtime"] == mt \
+            and (_REC_COMPANY_CACHE["box"] or _REC_COMPANY_CACHE["code"]):
+        return _REC_COMPANY_CACHE
+    box_map, code_map, names = {}, {}, set()
+    for r in _record_rows():
+        comp = str(r.get("开票子公司名称") or "").strip()
+        if not comp:
+            continue
+        names.add(comp)
+        box = str(r.get("箱号") or "").strip().upper()
+        code = str(r.get("客户编码") or "").strip()
+        if box:
+            box_map.setdefault(box, comp)
+        if code:
+            code_map.setdefault(code, comp)
+    _REC_COMPANY_CACHE.update({"path": path, "mtime": mt, "box": box_map,
+                               "code": code_map, "names": names})
+    return _REC_COMPANY_CACHE
+
+
+def _error_queue_raw(message_id):
+    """R9：按 message_id 从 dedup.db error_queue 取 (extra, raw_bytes)。读不到返回 ('', b'')。"""
+    mid = str(message_id or "").strip()
+    if not mid:
+        return "", b""
+    conn = _ro_conn(_dedup_db())
+    if conn is None:
+        return "", b""
+    try:
+        extra = ""
+        raw = b""
+        try:
+            r = conn.execute(
+                "SELECT extra FROM error_queue WHERE message_id=? AND COALESCE(extra,'')<>'' "
+                "AND extra<>'{}' ORDER BY id DESC LIMIT 1", (mid,)).fetchone()
+            if r and r["extra"]:
+                extra = str(r["extra"])
+        except Exception:
+            extra = ""
+        try:
+            r2 = conn.execute(
+                "SELECT raw_hex FROM error_queue WHERE message_id=? AND COALESCE(raw_hex,'')<>'' "
+                "ORDER BY id DESC LIMIT 1", (mid,)).fetchone()
+            if r2 and r2["raw_hex"]:
+                raw = bytes.fromhex(str(r2["raw_hex"]))
+        except Exception:
+            raw = b""
+        return extra, raw
+    except Exception:
+        return "", b""
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _company_from_mail_text(subject, body, att_names, org):
+    """从邮件文本（主题 / 正文 / 附件名）判定负责公司：先公司名直配，再箱号 / 客编回查主库。"""
+    text = "\n".join(str(x or "") for x in [subject, body, " ".join(att_names or [])])
+    if not text.strip():
+        return ""
+    known = [c for c in (org.get("companies") or {}).keys() if c]
+    try:
+        known += [c for c in _records_company_index()["names"] if c and c not in known]
+    except Exception:
+        pass
+    for comp in sorted(set(known), key=len, reverse=True):
+        if comp and comp in text:
+            return comp
+    try:
+        idx = _records_company_index()
+    except Exception:
+        idx = None
+    if idx:
+        for box in _BOX_TOKEN_RE.findall(text):
+            comp = idx["box"].get(box.upper())
+            if comp:
+                return comp
+        for tok in _CODE_TOKEN_RE.findall(text):
+            comp = idx["code"].get(tok)
+            if comp:
+                return comp
+    return ""
+
+
+def _manual_company_owner(it, org):
+    """R9：manual 队列项 → {"company": 公司, "owner": 负责人真值}（无法判定均为空串）。"""
+    company = str(it.get("company") or "").strip()
+    extra_sp, raw = _error_queue_raw(it.get("message_id") or "")
+    if not company and extra_sp:
+        try:
+            obj = json.loads(extra_sp)
+            if isinstance(obj, dict):
+                company = str(obj.get("company") or obj.get("负责公司") or "").strip()
+        except Exception:
+            pass
+    if not company and raw:
+        try:
+            mail = _parse_mail(raw)
+            company = _company_from_mail_text(mail.get("subject") or "", mail.get("body") or "",
+                                              [a.get("name") for a in (mail.get("att") or [])], org)
+        except Exception:
+            company = ""
+    owner = str(org.get("company_owner", {}).get(company) or "") if company else ""
+    if not owner and str(it.get("owner") or ""):
+        owner = _owner_for_item(it, org, "")
+    return {"company": company, "owner": owner}
+
+
 def _build_notices(raw_items, org, now, current_user):
     out = []
     for it in raw_items or []:
@@ -234,6 +382,12 @@ def _build_notices(raw_items, org, now, current_user):
         subject = str(it.get("subject") or "")
         arrived = str(it.get("arrived_at") or "")
         owner_name = _owner_for_item(it, org, current_user)
+        if kind == "manual":
+            # R9：manual 通知项也补真实负责人；无真值留空，不再按当前用户兜底
+            try:
+                owner_name = _manual_company_owner(it, org).get("owner") or ""
+            except Exception:
+                owner_name = ""
         sender_mail = _sender_email(it.get("sender") or "")
         if kind == "inbox_overdue":
             gs = int(it.get("group_size") or 1)
@@ -314,19 +468,26 @@ def _build_error_rows(error_items, org, current_user):
 
 
 def _build_manual_rows(manual_items, org, current_user):
+    """R9：manual 行补齐真实公司 / 负责人（无真值时留空，不再按当前用户兜底）。"""
     rows = []
     for it in manual_items or []:
         mid = it.get("id")
         sender_raw = it.get("sender") or ""
+        try:
+            enr = _manual_company_owner(it, org)
+        except Exception:
+            enr = {"company": str(it.get("company") or ""), "owner": ""}
+        company = enr.get("company") or str(it.get("company") or "")
+        owner = enr.get("owner") or ""
         rows.append({
             "q": "人工待确认", "k": "manual", "s": str(it.get("subject") or ""),
-            "f": _sender_email(sender_raw), "o": _owner_for_item(it, org, current_user),
+            "f": _sender_email(sender_raw), "o": owner,
             "t": _hhmm(it.get("arrived_at") or ""), "st": "待人工确认", "tag": "",
             "ref": _ref_encode({"k": "manual", "id": mid}),
             "id": mid, "account": str(it.get("account") or ""),
             "folder": str(it.get("folder") or ""), "uid": int(it.get("uid") or 0),
             "message_id": str(it.get("message_id") or ""),
-            "company": str(it.get("company") or ""), "sender_full": sender_raw,
+            "company": company, "owner": owner, "sender_full": sender_raw,
         })
     return rows
 
@@ -445,9 +606,8 @@ def _build_unshipped(records):
     return out
 
 
-def _build_tracking(records, today):
-    """运踪信息：48 号仅展示（R6 判定 / R7 撤销为独立待办）。
-    箱号/客编/公司/班列/发班日取主库真值；最新运踪时间与位置由 R6 接入，当前为空串。"""
+def _tracking_candidates(records, today):
+    """R6：主库候选（48 号原口径，不改判定）：已发运专列在运箱（排除退舱/软删/散舱/未发运/未到发班日）。"""
     unshipped_trains = {str(t.get("train") or "") for t in _train_summary()
                         if str(t.get("status") or "") == "未发运"}
     out = []
@@ -464,9 +624,48 @@ def _build_tracking(records, today):
             "box": box, "code": str(r.get("客户编码") or ""),
             "company": str(r.get("开票子公司名称") or ""),
             "train": str(r.get("班列号") or ""), "depart": depart,
-            "time": "", "loc": "",
+            "dest": str(r.get("目的站") or ""),
         })
-    out.sort(key=lambda x: (x["depart"], x["box"]), reverse=True)
+    return out
+
+
+def _build_tracking(records, today, sync=True):
+    """R6 运踪信息：主库候选（48 号筛选） + 邮件运踪最新位置/时间（dashboard_tracking）。
+    days = max(0, 今天 − max(发班日, 最新运踪日))；>5 notice / >10 alarm；按 days 倒序；
+    delivered=1（终点命中自动 / 人工点已送达）关闭该箱展示。"""
+    cands = _tracking_candidates(records, today)
+    if sync and cands:
+        try:
+            dtrack.sync_tracking(cands, accounts=_accounts())
+        except Exception:
+            pass  # 同步失败不影响快照返回已持久化状态
+    state = {}
+    try:
+        state = dtrack.load_state() or {}
+    except Exception:
+        state = {}
+    by_box = {}
+    for (code, box), row in state.items():
+        by_box.setdefault(box, row)
+    out = []
+    for c in cands:
+        box = c["box"]
+        st = state.get((c["code"], box)) or by_box.get(box)
+        if st and int(st.get("delivered") or 0):
+            continue
+        tracking_at = str((st or {}).get("tracking_at") or "")
+        loc_raw = str((st or {}).get("loc") or "")
+        loc = dtrack.norm_station(loc_raw) if loc_raw else ""
+        days = dtrack.tracking_days(c["depart"], tracking_at, today)
+        out.append({
+            "box": box, "code": c["code"], "company": c["company"],
+            "train": c["train"], "depart": c["depart"],
+            "time": tracking_at, "loc": loc,
+            "days": int(days), "level": dtrack.tracking_level(days),
+            "delivered": False,
+        })
+    out.sort(key=lambda x: x["box"])
+    out.sort(key=lambda x: (x["days"], x["depart"]), reverse=True)
     return out[:80]
 
 
@@ -945,8 +1144,8 @@ def _queue_meta(ref):
     return meta
 
 
-def mail_detail(ref):
-    """N1：返回真实邮件详情（只读，不置 Seen）。"""
+def mail_detail(ref, ref_raw=""):
+    """N1：返回真实邮件详情（只读，不置 Seen）。R8 增量：att[] 每项带 HMAC 签名 token / preview 类型。"""
     ref = ref or {}
     meta = _queue_meta(ref)
     raw = _raw_from_queue(ref)
@@ -966,6 +1165,11 @@ def mail_detail(ref):
         info["from"] = meta["sender"]
     info["source"] = source
     info["meta"] = meta
+    canon = _ref_canon(ref_raw) or _ref_encode(ref)
+    for at in info.get("att") or []:
+        idx = int(at.get("index") or 0)
+        at["token"] = _att_token_make(canon, idx)
+        at["preview"] = _att_preview_kind(at.get("name") or "")
     return {"ok": True, "mail": info}
 
 
@@ -1033,6 +1237,290 @@ def delete_upload(token):
     except Exception:
         return False
     return False
+
+
+# ---------------------------------------------------------------- R8：附件只读文件流 / 在线预览（N5/N6）
+_ATT_TOKEN_TTL = 1800  # 附件访问 token 有效期（秒）
+
+
+def _att_preview_kind(name):
+    ext = os.path.splitext(str(name or ""))[1].lower()
+    if ext == ".pdf":
+        return "pdf"
+    if ext in (".xls", ".xlsx"):
+        return "excel"
+    return ""
+
+
+def _att_secret():
+    """R8 token 签名密钥：独立派生自 auth.service._secret()（不新增加密配置项）。"""
+    try:
+        from auth.service import _secret as _auth_secret
+        base = str(_auth_secret())
+    except Exception:
+        base = "dashboard-att-fallback"
+    return "dashboard-att|" + base
+
+
+def _att_token_make(ref_canon, index, ttl=_ATT_TOKEN_TTL):
+    exp = int(time.time()) + int(ttl)
+    payload = {"r": str(ref_canon), "i": int(index), "e": exp}
+    raw = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    sig = hmac.new(_att_secret().encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    return raw + "." + sig
+
+
+def _att_token_verify(token, ref_raw):
+    """校验 token：签名（含 ref + index + 过期时间）防篡改 / 防换 ref 越权。返回 {ref, index, ref_canon} 或 None。"""
+    tok = str(token or "").strip()
+    if "." not in tok:
+        return None
+    raw, _, sig = tok.rpartition(".")
+    if not raw or not sig:
+        return None
+    expect = hmac.new(_att_secret().encode("utf-8"), raw.encode("ascii", "ignore"),
+                      hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(sig, expect):
+        return None
+    try:
+        pad = "=" * (-len(raw) % 4)
+        obj = json.loads(base64.urlsafe_b64decode(raw + pad).decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    try:
+        if int(obj.get("e") or 0) < int(time.time()):
+            return None
+    except Exception:
+        return None
+    canon = _ref_canon(ref_raw)
+    if not canon or str(obj.get("r") or "") != canon:
+        return None
+    idx = obj.get("i")
+    if not isinstance(idx, int) or isinstance(idx, bool) or idx < 0:
+        return None
+    ref = _ref_decode(ref_raw)
+    if not ref:
+        return None
+    return {"ref": ref, "index": idx, "ref_canon": canon}
+
+
+def _att_stream_dir():
+    d = os.path.join(_att_dir(), "stream")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _att_stream_key(ref, meta, index):
+    parts = [str(meta.get("account") or ""), str(meta.get("folder") or ""),
+             str(meta.get("uid") or 0), str(meta.get("message_id") or ""),
+             json.dumps(ref or {}, sort_keys=True, ensure_ascii=False), str(int(index))]
+    return hashlib.sha256(("|".join(parts)).encode("utf-8")).hexdigest()[:32]
+
+
+def _att_mime_for(name):
+    ext = os.path.splitext(str(name or ""))[1].lower()
+    return {
+        ".pdf": "application/pdf",
+        ".xls": "application/vnd.ms-excel",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }.get(ext, "application/octet-stream")
+
+
+def _att_stream_load(ref, meta, index, max_bytes=None):
+    """取邮件附件原始字节（缓存层 data/dashboard_att/stream/）。
+    命中缓存直接返回；未命中优先 error_queue 原文，其次 IMAP BODY.PEEK[]（只读，不置 Seen），成功后写缓存。
+    返回 {ok:True,name,ctype,data,cached} 或 {ok:False,code,reason}。"""
+    if max_bytes is None:
+        max_bytes = ATT_MAX_BYTES
+    idx = int(index)
+    key = _att_stream_key(ref, meta, idx)
+    d = _att_stream_dir()
+    mp, bp = os.path.join(d, key + ".json"), os.path.join(d, key + ".bin")
+    try:
+        if os.path.isfile(mp) and os.path.isfile(bp):
+            with open(mp, "r", encoding="utf-8") as f:
+                m = json.load(f)
+            with open(bp, "rb") as f:
+                data = f.read()
+            name = str(m.get("name") or "")
+            err = _att_validate(name, len(data))
+            if not err and data:
+                return {"ok": True, "name": name, "ctype": _att_mime_for(name),
+                        "data": data, "cached": True}
+    except Exception:
+        pass
+    raw = b""
+    try:
+        raw = _raw_from_queue(ref) or b""
+    except Exception:
+        raw = b""
+    if not raw and meta.get("account") and meta.get("folder") and meta.get("uid"):
+        try:
+            raw = _imap_fetch_raw(meta["account"], meta["folder"], int(meta["uid"]))
+        except Exception:
+            raw = b""
+    if not raw:
+        return {"ok": False, "code": 404, "reason": "未找到对应邮件原文"}
+    atts = _mail_att_bytes(raw)
+    if idx < 0 or idx >= len(atts):
+        return {"ok": False, "code": 404, "reason": "附件不存在"}
+    name, _ctype, data = atts[idx]
+    name = str(name or f"附件{idx + 1}")
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in ATT_WHITELIST:
+        return {"ok": False, "code": 415, "reason": f"不支持的文件类型：仅允许 {' / '.join(ATT_WHITELIST)}"}
+    if not data:
+        return {"ok": False, "code": 400, "reason": "文件内容为空"}
+    if len(data) > max_bytes:
+        return {"ok": False, "code": 413,
+                "reason": f"文件超过大小上限（{max_bytes // (1024 * 1024)} MB）"}
+    try:
+        with open(bp, "wb") as f:
+            f.write(data)
+        with open(mp, "w", encoding="utf-8") as f:
+            json.dump({"name": name, "ctype": _att_mime_for(name), "size": len(data),
+                       "index": idx, "cached_at": int(time.time())}, f, ensure_ascii=False)
+    except Exception:
+        pass
+    return {"ok": True, "name": name, "ctype": _att_mime_for(name), "data": data, "cached": False}
+
+
+def _parse_range(hdr, total):
+    """解析单段 Range；返回 (start, end) / None（无或忽略）/ 'bad'（416）。"""
+    s = str(hdr or "").strip()
+    if not s or total <= 0:
+        return None
+    m = re.match(r"^bytes=(\d*)-(\d*)$", s)
+    if not m:
+        return None
+    a, b = m.group(1), m.group(2)
+    if a == "" and b == "":
+        return "bad"
+    if a == "":
+        try:
+            n = int(b)
+        except Exception:
+            return "bad"
+        if n <= 0:
+            return "bad"
+        start, end = max(0, total - n), total - 1
+    else:
+        try:
+            start = int(a)
+            end = int(b) if b != "" else total - 1
+        except Exception:
+            return "bad"
+    if start >= total or start > end:
+        return "bad"
+    return start, min(end, total - 1)
+
+
+def _att_content_disposition(name):
+    base = _att_safe_name(name)
+    ascii_name = re.sub(r'[^\x20-\x7e]', "_", base).replace('"', "_")
+    return "inline; filename=\"%s\"; filename*=UTF-8''%s" % (ascii_name, urllib.parse.quote(base))
+
+
+def _preview_html(title, body, status=200):
+    from flask import Response
+    page = (
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<title>" + _html.escape(title) + "</title><style>"
+        "body{margin:0;font:13px/1.5 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;"
+        "color:#1f2329;background:#fff}"
+        ".bar{position:sticky;top:0;background:#f7f8fa;border-bottom:1px solid #e5e6eb;"
+        "padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}"
+        ".bar .nm{font-weight:600;margin-right:8px}.bar .meta{color:#86909c;font-size:12px}"
+        ".bar a.tab{padding:2px 8px;border:1px solid #d0d5dd;border-radius:4px;background:#fff;"
+        "color:#1f2329;text-decoration:none}.bar a.tab.on{background:#e8f3ff;border-color:#165dff;color:#165dff}"
+        ".bar a.pg{padding:2px 8px;border:1px solid #d0d5dd;border-radius:4px;background:#fff;"
+        "color:#1f2329;text-decoration:none}.bar a.pg.off{opacity:.4;pointer-events:none}"
+        ".wrap{overflow:auto;padding:8px 12px}"
+        "table{border-collapse:collapse;font-size:12px}"
+        "th,td{border:1px solid #e5e6eb;padding:3px 6px;vertical-align:top;white-space:pre-wrap;"
+        "max-width:420px;word-break:break-all}"
+        "th{background:#f2f3f5;position:sticky;top:0}"
+        "td.rn{background:#f7f8fa;color:#86909c;text-align:right;position:sticky;left:0}"
+        ".msg{padding:24px;color:#86909c;font-size:14px}"
+        "</style></head><body>" + body + "</body></html>"
+    )
+    return Response(page, status=status, mimetype="text/html")
+
+
+def _excel_preview_html(name, data, sheet_arg="", page_arg="", size_arg="", base_qs=""):
+    """R8：Excel（.xls/.xlsx）后端转 HTML 分页（Sheet 标签 + 行分页；不引第三方前端库）。"""
+    try:
+        sheets = dtrack._read_sheets(data, name)
+    except Exception as e:
+        if "xlrd" in str(e).lower() or isinstance(e, ImportError):
+            return _preview_html("Excel 预览", "<div class=\"msg\">缺少 .xls 解析依赖（xlrd），"
+                                 "请下载后查看。</div>", 200)
+        return _preview_html("Excel 预览", "<div class=\"msg\">解析失败：" + _html.escape(str(e)) + "</div>", 200)
+    sheets = [(str(sn), rows) for sn, rows in (sheets or []) if rows is not None]
+    if not sheets:
+        return _preview_html("Excel 预览", "<div class=\"msg\">该工作簿没有可显示的工作表</div>", 200)
+    try:
+        s_idx = int(sheet_arg) if str(sheet_arg).strip() != "" else 0
+    except Exception:
+        s_idx = 0
+    s_idx = max(0, min(len(sheets) - 1, s_idx))
+    sname, rows = sheets[s_idx]
+    try:
+        page = max(1, int(page_arg)) if str(page_arg).strip() != "" else 1
+    except Exception:
+        page = 1
+    try:
+        page_size = int(size_arg) if str(size_arg).strip() != "" else 100
+    except Exception:
+        page_size = 100
+    page_size = max(10, min(200, page_size))
+    total_rows = len(rows)
+    pages = max(1, (total_rows + page_size - 1) // page_size)
+    page = min(page, pages)
+    start = (page - 1) * page_size
+    chunk = rows[start:start + page_size]
+    max_cols = 40
+    ncols = 0
+    for r in chunk:
+        ncols = max(ncols, len(r or []))
+    ncols = min(ncols, max_cols)
+    bar = ["<div class=\"bar\"><span class=\"nm\">" + _html.escape(name) + "</span>"
+           "<span class=\"meta\">" + _html.escape(sname) + " · " + f"{total_rows} 行 · 第 {page}/{pages} 页</span>"]
+    for i, (sn, _rows) in enumerate(sheets):
+        cls = "tab on" if i == s_idx else "tab"
+        href = "?" + base_qs + "&sheet=" + str(i) + "&page=1&size=" + str(page_size)
+        bar.append("<a class=\"" + cls + "\" href=\"" + _html.escape(href, quote=True) + "\">"
+                   + _html.escape(sn or ("Sheet%d" % (i + 1))) + "</a>")
+    if page > 1:
+        bar.append("<a class=\"pg\" href=\"?" + base_qs + "&sheet=" + str(s_idx) + "&page="
+                   + str(page - 1) + "&size=" + str(page_size) + "\">上一页</a>")
+    else:
+        bar.append("<a class=\"pg off\" href=\"#\">上一页</a>")
+    if page < pages:
+        bar.append("<a class=\"pg\" href=\"?" + base_qs + "&sheet=" + str(s_idx) + "&page="
+                   + str(page + 1) + "&size=" + str(page_size) + "\">下一页</a>")
+    else:
+        bar.append("<a class=\"pg off\" href=\"#\">下一页</a>")
+    bar.append("</div>")
+    table = ["<div class=\"wrap\"><table>"]
+    for ri, r in enumerate(chunk):
+        table.append("<tr><td class=\"rn\">" + str(start + ri + 1) + "</td>")
+        for ci in range(ncols):
+            val = str(r[ci]) if ci < len(r) and r[ci] is not None else ""
+            if len(val) > 500:
+                val = val[:500] + "…"
+            table.append("<td>" + _html.escape(val) + "</td>")
+        table.append("</tr>")
+    table.append("</table>")
+    if ncols >= max_cols:
+        table.append("<div class=\"msg\">仅显示前 " + str(max_cols) + " 列</div>")
+    table.append("</div>")
+    return _preview_html("Excel 预览 · " + name, "".join(bar) + "".join(table))
 
 
 # ---------------------------------------------------------------- 编辑后转发（N2）
@@ -1581,11 +2069,106 @@ def register_routes(bp):
 
     @bp.route("/api/dashboard/mail_detail", methods=["GET"])
     def api_dashboard_mail_detail():
-        ref = _ref_decode(request.args.get("ref") or "")
+        ref_raw = request.args.get("ref") or ""
+        ref = _ref_decode(ref_raw)
         if not ref:
             return jsonify({"ok": False, "reason": "缺少有效的邮件记录标识"}), 400
-        resp = mail_detail(ref)
+        resp = mail_detail(ref, ref_raw=ref_raw)
         return jsonify(resp), (200 if resp.get("ok") else 404)
+
+    # ---------------- 任务50 R8：附件只读文件流 + Excel 后端 HTML 预览 + 站名字典 + R6 已送达/调试
+    @bp.route("/api/dashboard/attachment_stream", methods=["GET"])
+    def api_dashboard_attachment_stream():
+        from flask import Response
+        token = request.args.get("token") or ""
+        ref_raw = request.args.get("ref") or ""
+        info = _att_token_verify(token, ref_raw)
+        if not info:
+            return jsonify({"ok": False, "reason": "附件访问令牌无效或已过期"}), 403
+        ref = info["ref"]
+        meta = _queue_meta(ref)
+        res = _att_stream_load(ref, meta, info["index"])
+        if not res.get("ok"):
+            return jsonify({"ok": False, "reason": res.get("reason") or "附件读取失败"}), int(res.get("code") or 400)
+        name, ctype, data = res["name"], res["ctype"], res["data"]
+        total = len(data)
+        rng = _parse_range(request.headers.get("Range"), total)
+        if rng == "bad":
+            resp = Response(status=416)
+            resp.headers["Content-Range"] = f"bytes */{total}"
+            return resp
+        if rng:
+            start, end = rng
+            body = data[start:end + 1]
+            resp = Response(body, status=206, mimetype=ctype or "application/octet-stream")
+            resp.headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+        else:
+            resp = Response(data, status=200, mimetype=ctype or "application/octet-stream")
+        resp.headers["Content-Length"] = str(len(resp.get_data()))
+        resp.headers["Accept-Ranges"] = "bytes"
+        resp.headers["Content-Disposition"] = _att_content_disposition(name)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Cache-Control"] = "private, max-age=300"
+        return resp
+
+    @bp.route("/api/dashboard/attachment_preview", methods=["GET"])
+    def api_dashboard_attachment_preview():
+        token = request.args.get("token") or ""
+        ref_raw = request.args.get("ref") or ""
+        info = _att_token_verify(token, ref_raw)
+        if not info:
+            return _preview_html("附件预览", "<div class=\"msg\">附件访问令牌无效或已过期</div>", 403)
+        ref = info["ref"]
+        meta = _queue_meta(ref)
+        res = _att_stream_load(ref, meta, info["index"])
+        if not res.get("ok"):
+            return _preview_html("附件预览", "<div class=\"msg\">"
+                                 + _html.escape(str(res.get("reason") or "附件读取失败")) + "</div>",
+                                 int(res.get("code") or 400))
+        name, data = res["name"], res["data"]
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in (".xls", ".xlsx"):
+            return _preview_html("附件预览", "<div class=\"msg\">该类型请使用文件流直接打开："
+                                 + _html.escape(name) + "</div>", 400)
+        qs = urllib.parse.urlencode({"token": token, "ref": ref_raw})
+        return _excel_preview_html(name, data, request.args.get("sheet") or "",
+                                   request.args.get("page") or "", request.args.get("size") or "",
+                                   base_qs=qs)
+
+    @bp.route("/api/dashboard/station_dict", methods=["GET"])
+    def api_dashboard_station_dict():
+        try:
+            payload = dtrack.station_dict_payload()
+        except Exception as e:
+            return jsonify({"ok": False, "reason": f"站名字典读取失败：{type(e).__name__}: {e}"}), 500
+        return jsonify(payload), 200
+
+    @bp.route("/api/dashboard/tracking_delivered", methods=["POST"])
+    def api_dashboard_tracking_delivered():
+        body = request.get_json(silent=True) or {}
+        op = str(body.get("op") or "deliver").strip().lower()
+        code = str(body.get("code") or "").strip()
+        box = str(body.get("box") or "").strip().upper()
+        who = _who()
+        try:
+            resp = dtrack.mark_delivered(op, code, box, who)
+        except Exception as e:
+            resp = {"ok": False, "reason": f"写入失败：{type(e).__name__}: {e}"}
+        if resp.get("ok"):
+            _audit_log_event("驾驶舱:运踪已送达" if op == "deliver" else "驾驶舱:运踪撤销送达",
+                             who, target=f"{code}/{box}", detail=op)
+        return jsonify(resp), (200 if resp.get("ok") else 400)
+
+    @bp.route("/api/dashboard/tracking_debug", methods=["GET"])
+    def api_dashboard_tracking_debug():
+        box = str(request.args.get("box") or "").strip().upper()
+        if not box:
+            return jsonify({"ok": False, "reason": "缺少箱号"}), 400
+        try:
+            resp = dtrack.debug_box(box)
+        except Exception as e:
+            return jsonify({"ok": False, "reason": f"查询失败：{type(e).__name__}: {e}"}), 500
+        return jsonify(resp), 200
 
     @bp.route("/api/dashboard/mail_forward", methods=["POST"])
     def api_dashboard_mail_forward():

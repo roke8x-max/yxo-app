@@ -1,0 +1,1642 @@
+{
+ "version": 1,
+ "updated": "2026-12-31",
+ "source": "GitHub Issue #89 全量站名清单（111+50+9=170 条记录/168 distinct）+ 主表 records.目的站（config 选项）",
+ "source_lists": {
+  "remarks": [
+   "АГРЫЗ",
+   "АЗЕЙ",
+   "АЛЕКСЕЕВСКАЯ",
+   "АРЗАМАС II",
+   "БАБАЕВО",
+   "БАЛЯГА",
+   "БАРТЫМ",
+   "БЕЛЬСУ (РЗД)",
+   "БЕРЕНДИНО",
+   "БЕРИКУЛЬСКАЯ",
+   "БИЛЮТУЙ",
+   "БОБЫЛЬСКАЯ",
+   "БОГАНДИНСКАЯ",
+   "БОРИСОВ",
+   "БЫРКА",
+   "ВАГИНО",
+   "ВЕКОВКА",
+   "ВЕРЕЙЦЫ-СТЫК",
+   "ВОРСИНО",
+   "ВЯЗЬМА",
+   "ГОЛОВИНСКАЯ",
+   "ГОМЕЛЬ",
+   "ГОРЫ",
+   "ГРЯЗНОВСКАЯ",
+   "ДЕРБЫШКИ",
+   "ДИКАЯ",
+   "ДРУЖИНИНО",
+   "ЕКАТЕРИНБУРГ-ТОВАРНЫЙ",
+   "ЕНИСЕЙ",
+   "ЖЕРЕБЦОВО",
+   "ЗАБАЙКАЛЬСК",
+   "ЗАБИТУЙ",
+   "ЗАКОЛПЬЕ",
+   "ЗАУДИНСКИЙ",
+   "ЗИМА",
+   "ЗУЕВКА",
+   "ЗУН-ТОРЕЙ",
+   "ИЖМОРСКАЯ",
+   "ИЛАНСКАЯ",
+   "ИНСКАЯ",
+   "ИРТЫШСКОЕ",
+   "КАЛАЧИНСКАЯ",
+   "КАНАШ",
+   "КАНСК-ЕНИСЕЙСКИЙ",
+   "КАРЫМСКАЯ",
+   "КАЧА",
+   "КИРЗИНСКОЕ (ОБП)",
+   "КЛЕЩИХА",
+   "КОЛЯДИЧИ",
+   "КОРМИЛОВКА",
+   "КОУРОВКА",
+   "КРАСНОЕ",
+   "КРАСНОЯРСК-СЕВЕРНЫЙ",
+   "КРАСНЫЙ БОР",
+   "КРЕСТЫ",
+   "КУЙТУН",
+   "КУРГАН",
+   "ЛУЗИНО",
+   "ЛЮБИНСКАЯ",
+   "МАРИИНСК",
+   "МАСЛЯНСКАЯ",
+   "МОЛОДЕЧНО",
+   "НИКОЛО-ПОЛОМА",
+   "НОВАЯ ЗАИМКА",
+   "НОВОАНДРЕЕВСКИЙ",
+   "НОВОСИБИРСК-ГЛАВНЫЙ",
+   "ОКТЯБРЬСК",
+   "ОЛОВЯННАЯ",
+   "ОРША-ВОСТОЧНАЯ",
+   "ОРША-ЦЕНТРАЛЬНАЯ",
+   "ПЕЛЛА",
+   "ПЕРЕБОР",
+   "ПЕТРОВСКИЙ ЗАВОД",
+   "ПИЛЬНА",
+   "ПОДКАМЕННАЯ",
+   "ПУДЛИНГОВЫЙ",
+   "ПУЧКОВСКИЙ",
+   "РЕВДА",
+   "РЕШОТЫ",
+   "СЕДЕЛЬНИКОВО",
+   "СЕЛЯТИНО",
+   "СЛЮДЯНКА I",
+   "СЛЮДЯНКА II",
+   "СОЛДАТКА",
+   "СТЕПЯНКА",
+   "ТАЙГА",
+   "ТАЙДУТ",
+   "ТАТАУРОВО",
+   "ТЕБИССКАЯ",
+   "ТРУН",
+   "ТЫРЕТЬ",
+   "УБИНСКАЯ",
+   "УФИМКА",
+   "ХАРАНОР",
+   "ХИЛОК",
+   "ХИНГУЙ",
+   "ХРАМЦОВСКАЯ",
+   "ХУШЕНГА",
+   "ЧЕБУЛА",
+   "ЧЕЛЯБИНСК-ГЛАВНЫЙ",
+   "ЧЕЛЯБИНСК-ГРУЗОВОЙ",
+   "ЧЕРНУШКА",
+   "ЧЕРУСТИ",
+   "ЧУЛЫМСКАЯ",
+   "ШОРКИСТРЫ",
+   "ШУМЕРЛЯ",
+   "ШУШАРЫ",
+   "ЮРГА I",
+   "ЯМНОЕ",
+   "ЯР",
+   "ЯРЦЕВО"
+  ],
+  "current_location": [
+   "Alashankou阿拉山口,CN(arrival)",
+   "Alashankou阿拉山口,CN(departure)",
+   "Altynkol阿腾科里,KZ(arrival)",
+   "Anbei安北, CN",
+   "Anisovka, PRV",
+   "Balkhash I, KZH",
+   "Chongqing TJC重庆团结村中心站,CN",
+   "Dazhou达州,CN",
+   "Dostyk多斯特克,KZ(arrival)",
+   "Dostyk多斯特克,KZ(departure)",
+   "Electroulgi|电煤站",
+   "Gromovo, KBSh",
+   "Guangyuan广元,CN",
+   "Hami哈密,CN",
+   "Jezkazgan, KZH",
+   "Jiayuguan嘉峪关, CN",
+   "Kazakhstan, KZH",
+   "Khorgos霍尔果斯,CN(arrival)",
+   "Khorgos霍尔果斯,CN(departure)",
+   "Kyzylzhar, KZH",
+   "Lanzhou兰州,CN",
+   "Manzhouli满洲里,CN (arrival)",
+   "Manzhouli满洲里,CN(departure)",
+   "Moyinty, KZH",
+   "Nancang南仓,CN",
+   "Oral, KZH",
+   "Perevles, MSK",
+   "Povarovo II, MSK",
+   "Preduzlovaya, KZH",
+   "Razezd № 16, KZH",
+   "Rodniki (rzd), KZH",
+   "Sekseul, KZH",
+   "Shanhaiguan山海关,CN",
+   "Shijiazhuang石家庄,CN",
+   "Urbah, PRV",
+   "Uzlovaya I, MSK",
+   "Wuwei武威,CN",
+   "Xiangyang襄阳,CN",
+   "ZHEM",
+   "ZHEZKAZGAN",
+   "ZaBaikalsk后贝加尔,RU (arrival)",
+   "Zhanaarka, KZH",
+   "Zhengzhou郑州,CN",
+   "Анисовка",
+   "Кызылжар",
+   "Саяк",
+   "Шынгырлау",
+   "乌西",
+   "别雷拉斯特||Belyi Rast",
+   "安康东"
+  ],
+  "destination": [
+   "Chelyabinskaya Oblast|车里雅宾斯克",
+   "Electroulgi|电煤站",
+   "Selyatino|谢利亚季诺",
+   "Vorisino|沃尔西诺",
+   "克列西哈",
+   "别雷拉斯特||Belyi Rast",
+   "叶卡捷琳堡ekaterinburg",
+   "圣彼得堡St.Petersburg",
+   "科利亚季奇 Kolyadichi"
+  ]
+ },
+ "display_rule": "canonical name = zh（有确切中文名时）否则 ru（俄文标准名）否则 en；normalize 兼容 (arrival)/(departure)、国家/地区后缀、| 分隔、括号备注、大小写与空白",
+ "stations": [
+  {
+   "key": "chongqing_tjc",
+   "zh": "重庆团结村中心站",
+   "en": "Chongqing TJC",
+   "ru": "",
+   "aliases": [
+    "Chongqing TJC重庆团结村中心站,CN"
+   ]
+  },
+  {
+   "key": "guangyuan",
+   "zh": "广元",
+   "en": "Guangyuan",
+   "ru": "",
+   "aliases": [
+    "Guangyuan广元,CN"
+   ]
+  },
+  {
+   "key": "lanzhou",
+   "zh": "兰州",
+   "en": "Lanzhou",
+   "ru": "",
+   "aliases": [
+    "Lanzhou兰州,CN"
+   ]
+  },
+  {
+   "key": "wuwei",
+   "zh": "武威",
+   "en": "Wuwei",
+   "ru": "",
+   "aliases": [
+    "Wuwei武威,CN"
+   ]
+  },
+  {
+   "key": "jiayuguan",
+   "zh": "嘉峪关",
+   "en": "Jiayuguan",
+   "ru": "",
+   "aliases": [
+    "Jiayuguan嘉峪关, CN"
+   ]
+  },
+  {
+   "key": "hami",
+   "zh": "哈密",
+   "en": "Hami",
+   "ru": "",
+   "aliases": [
+    "Hami哈密,CN"
+   ]
+  },
+  {
+   "key": "alashankou",
+   "zh": "阿拉山口",
+   "en": "Alashankou",
+   "ru": "",
+   "aliases": [
+    "Alashankou阿拉山口,CN(arrival)",
+    "Alashankou阿拉山口,CN(departure)"
+   ]
+  },
+  {
+   "key": "dostyk",
+   "zh": "多斯特克",
+   "en": "Dostyk",
+   "ru": "Достык",
+   "aliases": [
+    "Dostyk多斯特克,KZ(arrival)",
+    "Dostyk多斯特克,KZ(departure)"
+   ]
+  },
+  {
+   "key": "khorgos",
+   "zh": "霍尔果斯",
+   "en": "Khorgos",
+   "ru": "",
+   "aliases": [
+    "Khorgos霍尔果斯,CN(arrival)",
+    "Khorgos霍尔果斯,CN(departure)"
+   ]
+  },
+  {
+   "key": "altynkol",
+   "zh": "阿腾科里",
+   "en": "Altynkol",
+   "ru": "Алтынколь",
+   "aliases": [
+    "Altynkol阿腾科里,KZ(arrival)"
+   ]
+  },
+  {
+   "key": "zhem",
+   "zh": "热姆",
+   "en": "ZHEM",
+   "ru": "ЖЕМ",
+   "aliases": [
+    "ZHEM"
+   ]
+  },
+  {
+   "key": "jezkazgan",
+   "zh": "杰兹卡兹甘",
+   "en": "Jezkazgan",
+   "ru": "ЖЕЗКАЗГАН",
+   "aliases": [
+    "Jezkazgan, KZH",
+    "ZHEZKAZGAN"
+   ]
+  },
+  {
+   "key": "balkhash_i",
+   "zh": "巴尔喀什 I",
+   "en": "Balkhash I",
+   "ru": "Балхаш I",
+   "aliases": [
+    "Balkhash I, KZH"
+   ]
+  },
+  {
+   "key": "kyzylzhar",
+   "zh": "克孜勒扎尔",
+   "en": "Kyzylzhar",
+   "ru": "Кызылжар",
+   "aliases": [
+    "Kyzylzhar, KZH",
+    "Кызылжар"
+   ]
+  },
+  {
+   "key": "anisovka",
+   "zh": "阿尼索夫卡",
+   "en": "Anisovka",
+   "ru": "Анисовка",
+   "aliases": [
+    "Anisovka, PRV",
+    "Анисовка"
+   ]
+  },
+  {
+   "key": "sayak",
+   "zh": "萨亚克",
+   "en": "Sayak",
+   "ru": "Саяк",
+   "aliases": [
+    "Саяк"
+   ]
+  },
+  {
+   "key": "shyngyrlau",
+   "zh": "",
+   "en": "Shyngyrlau",
+   "ru": "Шынгырлау",
+   "aliases": [
+    "Шынгырлау"
+   ]
+  },
+  {
+   "key": "anbei",
+   "zh": "安北",
+   "en": "Anbei",
+   "ru": "",
+   "aliases": [
+    "Anbei安北, CN"
+   ]
+  },
+  {
+   "key": "ankangdong",
+   "zh": "安康东",
+   "en": "Ankang East",
+   "ru": "",
+   "aliases": [
+    "安康东"
+   ]
+  },
+  {
+   "key": "wuxi_cn",
+   "zh": "乌西",
+   "en": "Wuxi",
+   "ru": "",
+   "aliases": [
+    "乌西"
+   ]
+  },
+  {
+   "key": "dazhou",
+   "zh": "达州",
+   "en": "Dazhou",
+   "ru": "",
+   "aliases": [
+    "Dazhou达州,CN"
+   ]
+  },
+  {
+   "key": "xiangyang",
+   "zh": "襄阳",
+   "en": "Xiangyang",
+   "ru": "",
+   "aliases": [
+    "Xiangyang襄阳,CN"
+   ]
+  },
+  {
+   "key": "zhengzhou",
+   "zh": "郑州",
+   "en": "Zhengzhou",
+   "ru": "",
+   "aliases": [
+    "Zhengzhou郑州,CN"
+   ]
+  },
+  {
+   "key": "shijiazhuang",
+   "zh": "石家庄",
+   "en": "Shijiazhuang",
+   "ru": "",
+   "aliases": [
+    "Shijiazhuang石家庄,CN"
+   ]
+  },
+  {
+   "key": "nancang",
+   "zh": "南仓",
+   "en": "Nancang",
+   "ru": "",
+   "aliases": [
+    "Nancang南仓,CN"
+   ]
+  },
+  {
+   "key": "shanhaiguan",
+   "zh": "山海关",
+   "en": "Shanhaiguan",
+   "ru": "",
+   "aliases": [
+    "Shanhaiguan山海关,CN"
+   ]
+  },
+  {
+   "key": "manzhouli",
+   "zh": "满洲里",
+   "en": "Manzhouli",
+   "ru": "",
+   "aliases": [
+    "Manzhouli满洲里,CN (arrival)",
+    "Manzhouli满洲里,CN(departure)",
+    "Manzhouli满洲里,CN(arrival)"
+   ]
+  },
+  {
+   "key": "zabaykalsk",
+   "zh": "后贝加尔",
+   "en": "Zabaykalsk",
+   "ru": "Забайкальск",
+   "aliases": [
+    "ZaBaikalsk后贝加尔,RU (arrival)",
+    "ЗАБАЙКАЛЬСК"
+   ]
+  },
+  {
+   "key": "electroulgi",
+   "zh": "电煤站",
+   "en": "Electroulgi",
+   "ru": "",
+   "aliases": [
+    "Electroulgi|电煤站",
+    "电煤"
+   ]
+  },
+  {
+   "key": "selyatino",
+   "zh": "谢利亚季诺",
+   "en": "Selyatino",
+   "ru": "СЕЛЯТИНО",
+   "aliases": [
+    "Selyatino|谢利亚季诺",
+    "谢利亚季诺",
+    "谢丽亚基诺",
+    "谢丽亚季诺",
+    "СЕЛЯТИНО"
+   ]
+  },
+  {
+   "key": "vorisino",
+   "zh": "沃尔西诺",
+   "en": "Vorisino",
+   "ru": "ВОРСИНО",
+   "aliases": [
+    "Vorisino|沃尔西诺",
+    "沃尔西诺",
+    "ВОРСИНО"
+   ]
+  },
+  {
+   "key": "belyi_rast",
+   "zh": "别雷拉斯特",
+   "en": "Belyi Rast",
+   "ru": "Белый Раст",
+   "aliases": [
+    "别雷拉斯特||Belyi Rast",
+    "别雷拉斯特"
+   ]
+  },
+  {
+   "key": "kolyadichi",
+   "zh": "科利亚季奇",
+   "en": "Kolyadichi",
+   "ru": "КОЛЯДИЧИ",
+   "aliases": [
+    "科利亚季奇 Kolyadichi",
+    "科里亚季奇",
+    "КОЛЯДИЧИ"
+   ]
+  },
+  {
+   "key": "kleshchikha",
+   "zh": "克列西哈",
+   "en": "Kleshchikha",
+   "ru": "КЛЕЩИХА",
+   "aliases": [
+    "克列西哈",
+    "КЛЕЩИХА"
+   ]
+  },
+  {
+   "key": "chelyabinsk",
+   "zh": "车里雅宾斯克",
+   "en": "Chelyabinsk",
+   "ru": "ЧЕЛЯБИНСК",
+   "aliases": [
+    "Chelyabinskaya Oblast|车里雅宾斯克",
+    "ЧЕЛЯБИНСК-ГРУЗОВОЙ",
+    "ЧЕЛЯБИНСК-ГЛАВНЫЙ"
+   ]
+  },
+  {
+   "key": "yekaterinburg",
+   "zh": "叶卡捷琳堡",
+   "en": "Yekaterinburg",
+   "ru": "ЕКАТЕРИНБУРГ",
+   "aliases": [
+    "叶卡捷琳堡ekaterinburg",
+    "ЕКАТЕРИНБУРГ-ТОВАРНЫЙ"
+   ]
+  },
+  {
+   "key": "st_petersburg",
+   "zh": "圣彼得堡",
+   "en": "St. Petersburg",
+   "ru": "Санкт-Петербург",
+   "aliases": [
+    "圣彼得堡St.Petersburg"
+   ]
+  },
+  {
+   "key": "gromovo",
+   "zh": "格罗莫沃",
+   "en": "Gromovo",
+   "ru": "Громово",
+   "aliases": [
+    "Gromovo, KBSh"
+   ]
+  },
+  {
+   "key": "perevles",
+   "zh": "",
+   "en": "Perevles",
+   "ru": "Перевлес",
+   "aliases": [
+    "Perevles, MSK"
+   ]
+  },
+  {
+   "key": "povarovo_ii",
+   "zh": "",
+   "en": "Povarovo II",
+   "ru": "Поварово II",
+   "aliases": [
+    "Povarovo II, MSK"
+   ]
+  },
+  {
+   "key": "preduzlovaya",
+   "zh": "",
+   "en": "Preduzlovaya",
+   "ru": "Предузловая",
+   "aliases": [
+    "Preduzlovaya, KZH"
+   ]
+  },
+  {
+   "key": "razezd_16",
+   "zh": "",
+   "en": "Razezd No. 16",
+   "ru": "Разъезд № 16",
+   "aliases": [
+    "Razezd № 16, KZH"
+   ]
+  },
+  {
+   "key": "rodniki",
+   "zh": "",
+   "en": "Rodniki (RZD)",
+   "ru": "Родники",
+   "aliases": [
+    "Rodniki (rzd), KZH"
+   ]
+  },
+  {
+   "key": "sekseul",
+   "zh": "",
+   "en": "Sekseul",
+   "ru": "Сексеул",
+   "aliases": [
+    "Sekseul, KZH"
+   ]
+  },
+  {
+   "key": "oral",
+   "zh": "",
+   "en": "Oral",
+   "ru": "Орал",
+   "aliases": [
+    "Oral, KZH"
+   ]
+  },
+  {
+   "key": "urbah",
+   "zh": "",
+   "en": "Urbah",
+   "ru": "Урбах",
+   "aliases": [
+    "Urbah, PRV"
+   ]
+  },
+  {
+   "key": "uzlovaya_i",
+   "zh": "",
+   "en": "Uzlovaya I",
+   "ru": "Узловая I",
+   "aliases": [
+    "Uzlovaya I, MSK"
+   ]
+  },
+  {
+   "key": "zhanaarka",
+   "zh": "",
+   "en": "Zhanaarka",
+   "ru": "Жанаарка",
+   "aliases": [
+    "Zhanaarka, KZH"
+   ]
+  },
+  {
+   "key": "moyinty",
+   "zh": "",
+   "en": "Moyinty",
+   "ru": "Мойынты",
+   "aliases": [
+    "Moyinty, KZH"
+   ]
+  },
+  {
+   "key": "kazakhstan",
+   "zh": "哈萨克斯坦",
+   "en": "Kazakhstan",
+   "ru": "Казахстан",
+   "aliases": [
+    "Kazakhstan, KZH"
+   ]
+  },
+  {
+   "key": "duisburg",
+   "zh": "杜伊斯堡",
+   "en": "Duisburg",
+   "ru": "Дуйсбург",
+   "aliases": [
+    "杜伊斯堡",
+    "杜伊斯堡（时刻表）"
+   ]
+  },
+  {
+   "key": "budapest",
+   "zh": "布达佩斯",
+   "en": "Budapest",
+   "ru": "Будапешт",
+   "aliases": [
+    "布达佩斯"
+   ]
+  },
+  {
+   "key": "mala",
+   "zh": "马拉",
+   "en": "Malaszewicze",
+   "ru": "Малашевиче",
+   "aliases": [
+    "马拉",
+    "马拉（时刻表）"
+   ]
+  },
+  {
+   "key": "minsk",
+   "zh": "明斯克",
+   "en": "Minsk",
+   "ru": "МИНСК",
+   "aliases": [
+    "明斯克"
+   ]
+  },
+  {
+   "key": "moscow",
+   "zh": "莫斯科",
+   "en": "Moscow",
+   "ru": "МОСКВА",
+   "aliases": [
+    "莫斯科"
+   ]
+  },
+  {
+   "key": "rostov",
+   "zh": "罗斯托夫",
+   "en": "Rostov",
+   "ru": "РОСТОВ",
+   "aliases": [
+    "罗斯托夫"
+   ]
+  },
+  {
+   "key": "agryz",
+   "zh": "",
+   "en": "Agryz",
+   "ru": "АГРЫЗ",
+   "aliases": [
+    "АГРЫЗ"
+   ]
+  },
+  {
+   "key": "azey",
+   "zh": "",
+   "en": "Azey",
+   "ru": "АЗЕЙ",
+   "aliases": [
+    "АЗЕЙ"
+   ]
+  },
+  {
+   "key": "alekseevskaya",
+   "zh": "",
+   "en": "Alekseevskaya",
+   "ru": "АЛЕКСЕЕВСКАЯ",
+   "aliases": [
+    "АЛЕКСЕЕВСКАЯ"
+   ]
+  },
+  {
+   "key": "arzamas_ii",
+   "zh": "",
+   "en": "Arzamas ii",
+   "ru": "АРЗАМАС II",
+   "aliases": [
+    "АРЗАМАС II"
+   ]
+  },
+  {
+   "key": "babaevo",
+   "zh": "",
+   "en": "Babaevo",
+   "ru": "БАБАЕВО",
+   "aliases": [
+    "БАБАЕВО"
+   ]
+  },
+  {
+   "key": "balyaga",
+   "zh": "",
+   "en": "Balyaga",
+   "ru": "БАЛЯГА",
+   "aliases": [
+    "БАЛЯГА"
+   ]
+  },
+  {
+   "key": "bartym",
+   "zh": "",
+   "en": "Bartym",
+   "ru": "БАРТЫМ",
+   "aliases": [
+    "БАРТЫМ"
+   ]
+  },
+  {
+   "key": "belsu_rzd",
+   "zh": "",
+   "en": "Belsu (rzd)",
+   "ru": "БЕЛЬСУ (РЗД)",
+   "aliases": [
+    "БЕЛЬСУ (РЗД)"
+   ]
+  },
+  {
+   "key": "berendino",
+   "zh": "",
+   "en": "Berendino",
+   "ru": "БЕРЕНДИНО",
+   "aliases": [
+    "БЕРЕНДИНО"
+   ]
+  },
+  {
+   "key": "berikulskaya",
+   "zh": "",
+   "en": "Berikulskaya",
+   "ru": "БЕРИКУЛЬСКАЯ",
+   "aliases": [
+    "БЕРИКУЛЬСКАЯ"
+   ]
+  },
+  {
+   "key": "bilyutuy",
+   "zh": "",
+   "en": "Bilyutuy",
+   "ru": "БИЛЮТУЙ",
+   "aliases": [
+    "БИЛЮТУЙ"
+   ]
+  },
+  {
+   "key": "bobylskaya",
+   "zh": "",
+   "en": "Bobylskaya",
+   "ru": "БОБЫЛЬСКАЯ",
+   "aliases": [
+    "БОБЫЛЬСКАЯ"
+   ]
+  },
+  {
+   "key": "bogandinskaya",
+   "zh": "",
+   "en": "Bogandinskaya",
+   "ru": "БОГАНДИНСКАЯ",
+   "aliases": [
+    "БОГАНДИНСКАЯ"
+   ]
+  },
+  {
+   "key": "borisov",
+   "zh": "",
+   "en": "Borisov",
+   "ru": "БОРИСОВ",
+   "aliases": [
+    "БОРИСОВ"
+   ]
+  },
+  {
+   "key": "byrka",
+   "zh": "",
+   "en": "Byrka",
+   "ru": "БЫРКА",
+   "aliases": [
+    "БЫРКА"
+   ]
+  },
+  {
+   "key": "vagino",
+   "zh": "",
+   "en": "Vagino",
+   "ru": "ВАГИНО",
+   "aliases": [
+    "ВАГИНО"
+   ]
+  },
+  {
+   "key": "vekovka",
+   "zh": "",
+   "en": "Vekovka",
+   "ru": "ВЕКОВКА",
+   "aliases": [
+    "ВЕКОВКА"
+   ]
+  },
+  {
+   "key": "vereytsy_styk",
+   "zh": "",
+   "en": "Vereytsy-Styk",
+   "ru": "ВЕРЕЙЦЫ-СТЫК",
+   "aliases": [
+    "ВЕРЕЙЦЫ-СТЫК"
+   ]
+  },
+  {
+   "key": "vyazma",
+   "zh": "维亚济马",
+   "en": "Vyazma",
+   "ru": "ВЯЗЬМА",
+   "aliases": [
+    "ВЯЗЬМА"
+   ]
+  },
+  {
+   "key": "golovinskaya",
+   "zh": "",
+   "en": "Golovinskaya",
+   "ru": "ГОЛОВИНСКАЯ",
+   "aliases": [
+    "ГОЛОВИНСКАЯ"
+   ]
+  },
+  {
+   "key": "gomel",
+   "zh": "戈梅利",
+   "en": "Gomel",
+   "ru": "ГОМЕЛЬ",
+   "aliases": [
+    "ГОМЕЛЬ"
+   ]
+  },
+  {
+   "key": "gory",
+   "zh": "",
+   "en": "Gory",
+   "ru": "ГОРЫ",
+   "aliases": [
+    "ГОРЫ"
+   ]
+  },
+  {
+   "key": "gryaznovskaya",
+   "zh": "",
+   "en": "Gryaznovskaya",
+   "ru": "ГРЯЗНОВСКАЯ",
+   "aliases": [
+    "ГРЯЗНОВСКАЯ"
+   ]
+  },
+  {
+   "key": "derbyshki",
+   "zh": "",
+   "en": "Derbyshki",
+   "ru": "ДЕРБЫШКИ",
+   "aliases": [
+    "ДЕРБЫШКИ"
+   ]
+  },
+  {
+   "key": "dikaya",
+   "zh": "",
+   "en": "Dikaya",
+   "ru": "ДИКАЯ",
+   "aliases": [
+    "ДИКАЯ"
+   ]
+  },
+  {
+   "key": "druzhinino",
+   "zh": "",
+   "en": "Druzhinino",
+   "ru": "ДРУЖИНИНО",
+   "aliases": [
+    "ДРУЖИНИНО"
+   ]
+  },
+  {
+   "key": "enisey",
+   "zh": "",
+   "en": "Enisey",
+   "ru": "ЕНИСЕЙ",
+   "aliases": [
+    "ЕНИСЕЙ"
+   ]
+  },
+  {
+   "key": "zherebtsovo",
+   "zh": "",
+   "en": "Zherebtsovo",
+   "ru": "ЖЕРЕБЦОВО",
+   "aliases": [
+    "ЖЕРЕБЦОВО"
+   ]
+  },
+  {
+   "key": "zabitoy",
+   "zh": "",
+   "en": "Zabituy",
+   "ru": "ЗАБИТУЙ",
+   "aliases": [
+    "ЗАБИТУЙ"
+   ]
+  },
+  {
+   "key": "zakolpe",
+   "zh": "",
+   "en": "Zakolpe",
+   "ru": "ЗАКОЛПЬЕ",
+   "aliases": [
+    "ЗАКОЛПЬЕ"
+   ]
+  },
+  {
+   "key": "zaudinskiy",
+   "zh": "",
+   "en": "Zaudinskiy",
+   "ru": "ЗАУДИНСКИЙ",
+   "aliases": [
+    "ЗАУДИНСКИЙ"
+   ]
+  },
+  {
+   "key": "zima",
+   "zh": "",
+   "en": "Zima",
+   "ru": "ЗИМА",
+   "aliases": [
+    "ЗИМА"
+   ]
+  },
+  {
+   "key": "zuevka",
+   "zh": "",
+   "en": "Zuevka",
+   "ru": "ЗУЕВКА",
+   "aliases": [
+    "ЗУЕВКА"
+   ]
+  },
+  {
+   "key": "zun_torey",
+   "zh": "",
+   "en": "Zun-Torey",
+   "ru": "ЗУН-ТОРЕЙ",
+   "aliases": [
+    "ЗУН-ТОРЕЙ"
+   ]
+  },
+  {
+   "key": "izhmorskaya",
+   "zh": "",
+   "en": "Izhmorskaya",
+   "ru": "ИЖМОРСКАЯ",
+   "aliases": [
+    "ИЖМОРСКАЯ"
+   ]
+  },
+  {
+   "key": "ilanskaya",
+   "zh": "",
+   "en": "Ilanskaya",
+   "ru": "ИЛАНСКАЯ",
+   "aliases": [
+    "ИЛАНСКАЯ"
+   ]
+  },
+  {
+   "key": "inskaya",
+   "zh": "",
+   "en": "Inskaya",
+   "ru": "ИНСКАЯ",
+   "aliases": [
+    "ИНСКАЯ"
+   ]
+  },
+  {
+   "key": "irtyshskoe",
+   "zh": "",
+   "en": "Irtyshskoe",
+   "ru": "ИРТЫШСКОЕ",
+   "aliases": [
+    "ИРТЫШСКОЕ"
+   ]
+  },
+  {
+   "key": "kalachinskaya",
+   "zh": "",
+   "en": "Kalachinskaya",
+   "ru": "КАЛАЧИНСКАЯ",
+   "aliases": [
+    "КАЛАЧИНСКАЯ"
+   ]
+  },
+  {
+   "key": "kanash",
+   "zh": "",
+   "en": "Kanash",
+   "ru": "КАНАШ",
+   "aliases": [
+    "КАНАШ"
+   ]
+  },
+  {
+   "key": "kansk_eniseyskiy",
+   "zh": "",
+   "en": "Kansk-Eniseyskiy",
+   "ru": "КАНСК-ЕНИСЕЙСКИЙ",
+   "aliases": [
+    "КАНСК-ЕНИСЕЙСКИЙ"
+   ]
+  },
+  {
+   "key": "karymskaya",
+   "zh": "",
+   "en": "Karymskaya",
+   "ru": "КАРЫМСКАЯ",
+   "aliases": [
+    "КАРЫМСКАЯ"
+   ]
+  },
+  {
+   "key": "kacha",
+   "zh": "",
+   "en": "Kacha",
+   "ru": "КАЧА",
+   "aliases": [
+    "КАЧА"
+   ]
+  },
+  {
+   "key": "kirzinskoe_obp",
+   "zh": "",
+   "en": "Kirzinskoe (obp)",
+   "ru": "КИРЗИНСКОЕ (ОБП)",
+   "aliases": [
+    "КИРЗИНСКОЕ (ОБП)"
+   ]
+  },
+  {
+   "key": "kormilovka",
+   "zh": "",
+   "en": "Kormilovka",
+   "ru": "КОРМИЛОВКА",
+   "aliases": [
+    "КОРМИЛОВКА"
+   ]
+  },
+  {
+   "key": "kourovka",
+   "zh": "",
+   "en": "Kourovka",
+   "ru": "КОУРОВКА",
+   "aliases": [
+    "КОУРОВКА"
+   ]
+  },
+  {
+   "key": "krasnoye",
+   "zh": "克拉斯诺耶",
+   "en": "Krasnoe",
+   "ru": "КРАСНОЕ",
+   "aliases": [
+    "КРАСНОЕ"
+   ]
+  },
+  {
+   "key": "krasnoyarsk_severny",
+   "zh": "克拉斯诺亚尔斯克北",
+   "en": "Krasnoyarsk-Severnyy",
+   "ru": "КРАСНОЯРСК-СЕВЕРНЫЙ",
+   "aliases": [
+    "КРАСНОЯРСК-СЕВЕРНЫЙ"
+   ]
+  },
+  {
+   "key": "krasny_bor",
+   "zh": "红博尔",
+   "en": "Krasnyy bor",
+   "ru": "КРАСНЫЙ БОР",
+   "aliases": [
+    "КРАСНЫЙ БОР"
+   ]
+  },
+  {
+   "key": "kresty",
+   "zh": "",
+   "en": "Kresty",
+   "ru": "КРЕСТЫ",
+   "aliases": [
+    "КРЕСТЫ"
+   ]
+  },
+  {
+   "key": "kuytun",
+   "zh": "",
+   "en": "Kuytun",
+   "ru": "КУЙТУН",
+   "aliases": [
+    "КУЙТУН"
+   ]
+  },
+  {
+   "key": "kurgan",
+   "zh": "库尔干",
+   "en": "Kurgan",
+   "ru": "КУРГАН",
+   "aliases": [
+    "КУРГАН"
+   ]
+  },
+  {
+   "key": "luzino",
+   "zh": "",
+   "en": "Luzino",
+   "ru": "ЛУЗИНО",
+   "aliases": [
+    "ЛУЗИНО"
+   ]
+  },
+  {
+   "key": "lyubinskaya",
+   "zh": "",
+   "en": "Lyubinskaya",
+   "ru": "ЛЮБИНСКАЯ",
+   "aliases": [
+    "ЛЮБИНСКАЯ"
+   ]
+  },
+  {
+   "key": "mariinsk",
+   "zh": "",
+   "en": "Mariinsk",
+   "ru": "МАРИИНСК",
+   "aliases": [
+    "МАРИИНСК"
+   ]
+  },
+  {
+   "key": "maslyanskaya",
+   "zh": "",
+   "en": "Maslyanskaya",
+   "ru": "МАСЛЯНСКАЯ",
+   "aliases": [
+    "МАСЛЯНСКАЯ"
+   ]
+  },
+  {
+   "key": "molodechno",
+   "zh": "莫洛杰奇诺",
+   "en": "Molodechno",
+   "ru": "МОЛОДЕЧНО",
+   "aliases": [
+    "МОЛОДЕЧНО"
+   ]
+  },
+  {
+   "key": "nikolo_poloma",
+   "zh": "",
+   "en": "Nikolo-Poloma",
+   "ru": "НИКОЛО-ПОЛОМА",
+   "aliases": [
+    "НИКОЛО-ПОЛОМА"
+   ]
+  },
+  {
+   "key": "novaya_zaimka",
+   "zh": "",
+   "en": "Novaya zaimka",
+   "ru": "НОВАЯ ЗАИМКА",
+   "aliases": [
+    "НОВАЯ ЗАИМКА"
+   ]
+  },
+  {
+   "key": "novoandreevskiy",
+   "zh": "",
+   "en": "Novoandreevskiy",
+   "ru": "НОВОАНДРЕЕВСКИЙ",
+   "aliases": [
+    "НОВОАНДРЕЕВСКИЙ"
+   ]
+  },
+  {
+   "key": "novosibirsk_glavny",
+   "zh": "新西伯利亚主站",
+   "en": "Novosibirsk-Glavnyy",
+   "ru": "НОВОСИБИРСК-ГЛАВНЫЙ",
+   "aliases": [
+    "НОВОСИБИРСК-ГЛАВНЫЙ"
+   ]
+  },
+  {
+   "key": "oktyabrsk",
+   "zh": "十月斯克",
+   "en": "Oktyabrsk",
+   "ru": "ОКТЯБРЬСК",
+   "aliases": [
+    "ОКТЯБРЬСК"
+   ]
+  },
+  {
+   "key": "olovyannaya",
+   "zh": "",
+   "en": "Olovyannaya",
+   "ru": "ОЛОВЯННАЯ",
+   "aliases": [
+    "ОЛОВЯННАЯ"
+   ]
+  },
+  {
+   "key": "orsha_vostochnaya",
+   "zh": "奥尔沙东",
+   "en": "Orsha-Vostochnaya",
+   "ru": "ОРША-ВОСТОЧНАЯ",
+   "aliases": [
+    "ОРША-ВОСТОЧНАЯ"
+   ]
+  },
+  {
+   "key": "orsha_tsentralnaya",
+   "zh": "奥尔沙中央",
+   "en": "Orsha-Tsentralnaya",
+   "ru": "ОРША-ЦЕНТРАЛЬНАЯ",
+   "aliases": [
+    "ОРША-ЦЕНТРАЛЬНАЯ"
+   ]
+  },
+  {
+   "key": "pella",
+   "zh": "",
+   "en": "Pella",
+   "ru": "ПЕЛЛА",
+   "aliases": [
+    "ПЕЛЛА"
+   ]
+  },
+  {
+   "key": "perebor",
+   "zh": "",
+   "en": "Perebor",
+   "ru": "ПЕРЕБОР",
+   "aliases": [
+    "ПЕРЕБОР"
+   ]
+  },
+  {
+   "key": "petrovskiy_zavod",
+   "zh": "",
+   "en": "Petrovskiy zavod",
+   "ru": "ПЕТРОВСКИЙ ЗАВОД",
+   "aliases": [
+    "ПЕТРОВСКИЙ ЗАВОД"
+   ]
+  },
+  {
+   "key": "pilna",
+   "zh": "",
+   "en": "Pilna",
+   "ru": "ПИЛЬНА",
+   "aliases": [
+    "ПИЛЬНА"
+   ]
+  },
+  {
+   "key": "podkamennaya",
+   "zh": "",
+   "en": "Podkamennaya",
+   "ru": "ПОДКАМЕННАЯ",
+   "aliases": [
+    "ПОДКАМЕННАЯ"
+   ]
+  },
+  {
+   "key": "pudlingovyy",
+   "zh": "",
+   "en": "Pudlingovyy",
+   "ru": "ПУДЛИНГОВЫЙ",
+   "aliases": [
+    "ПУДЛИНГОВЫЙ"
+   ]
+  },
+  {
+   "key": "puchkovskiy",
+   "zh": "",
+   "en": "Puchkovskiy",
+   "ru": "ПУЧКОВСКИЙ",
+   "aliases": [
+    "ПУЧКОВСКИЙ"
+   ]
+  },
+  {
+   "key": "revda",
+   "zh": "列夫达",
+   "en": "Revda",
+   "ru": "РЕВДА",
+   "aliases": [
+    "РЕВДА"
+   ]
+  },
+  {
+   "key": "reshoty",
+   "zh": "",
+   "en": "Reshoty",
+   "ru": "РЕШОТЫ",
+   "aliases": [
+    "РЕШОТЫ"
+   ]
+  },
+  {
+   "key": "sedelnikovo",
+   "zh": "",
+   "en": "Sedelnikovo",
+   "ru": "СЕДЕЛЬНИКОВО",
+   "aliases": [
+    "СЕДЕЛЬНИКОВО"
+   ]
+  },
+  {
+   "key": "slyudyanka_i",
+   "zh": "",
+   "en": "Slyudyanka i",
+   "ru": "СЛЮДЯНКА I",
+   "aliases": [
+    "СЛЮДЯНКА I"
+   ]
+  },
+  {
+   "key": "slyudyanka_ii",
+   "zh": "",
+   "en": "Slyudyanka ii",
+   "ru": "СЛЮДЯНКА II",
+   "aliases": [
+    "СЛЮДЯНКА II"
+   ]
+  },
+  {
+   "key": "soldatka",
+   "zh": "",
+   "en": "Soldatka",
+   "ru": "СОЛДАТКА",
+   "aliases": [
+    "СОЛДАТКА"
+   ]
+  },
+  {
+   "key": "stepyanka",
+   "zh": "",
+   "en": "Stepyanka",
+   "ru": "СТЕПЯНКА",
+   "aliases": [
+    "СТЕПЯНКА"
+   ]
+  },
+  {
+   "key": "taiga",
+   "zh": "泰加",
+   "en": "Tayga",
+   "ru": "ТАЙГА",
+   "aliases": [
+    "ТАЙГА"
+   ]
+  },
+  {
+   "key": "taydut",
+   "zh": "",
+   "en": "Taydut",
+   "ru": "ТАЙДУТ",
+   "aliases": [
+    "ТАЙДУТ"
+   ]
+  },
+  {
+   "key": "tataurovo",
+   "zh": "",
+   "en": "Tataurovo",
+   "ru": "ТАТАУРОВО",
+   "aliases": [
+    "ТАТАУРОВО"
+   ]
+  },
+  {
+   "key": "tebisskaya",
+   "zh": "",
+   "en": "Tebisskaya",
+   "ru": "ТЕБИССКАЯ",
+   "aliases": [
+    "ТЕБИССКАЯ"
+   ]
+  },
+  {
+   "key": "trun",
+   "zh": "",
+   "en": "Trun",
+   "ru": "ТРУН",
+   "aliases": [
+    "ТРУН"
+   ]
+  },
+  {
+   "key": "tyret",
+   "zh": "",
+   "en": "Tyret",
+   "ru": "ТЫРЕТЬ",
+   "aliases": [
+    "ТЫРЕТЬ"
+   ]
+  },
+  {
+   "key": "ubinskaya",
+   "zh": "",
+   "en": "Ubinskaya",
+   "ru": "УБИНСКАЯ",
+   "aliases": [
+    "УБИНСКАЯ"
+   ]
+  },
+  {
+   "key": "ufimka",
+   "zh": "",
+   "en": "Ufimka",
+   "ru": "УФИМКА",
+   "aliases": [
+    "УФИМКА"
+   ]
+  },
+  {
+   "key": "kharanor",
+   "zh": "",
+   "en": "Kharanor",
+   "ru": "ХАРАНОР",
+   "aliases": [
+    "ХАРАНОР"
+   ]
+  },
+  {
+   "key": "khilok",
+   "zh": "",
+   "en": "Khilok",
+   "ru": "ХИЛОК",
+   "aliases": [
+    "ХИЛОК"
+   ]
+  },
+  {
+   "key": "khinguy",
+   "zh": "",
+   "en": "Khinguy",
+   "ru": "ХИНГУЙ",
+   "aliases": [
+    "ХИНГУЙ"
+   ]
+  },
+  {
+   "key": "khramtsovskaya",
+   "zh": "",
+   "en": "Khramtsovskaya",
+   "ru": "ХРАМЦОВСКАЯ",
+   "aliases": [
+    "ХРАМЦОВСКАЯ"
+   ]
+  },
+  {
+   "key": "khushenga",
+   "zh": "",
+   "en": "Khushenga",
+   "ru": "ХУШЕНГА",
+   "aliases": [
+    "ХУШЕНГА"
+   ]
+  },
+  {
+   "key": "chebula",
+   "zh": "",
+   "en": "Chebula",
+   "ru": "ЧЕБУЛА",
+   "aliases": [
+    "ЧЕБУЛА"
+   ]
+  },
+  {
+   "key": "chernushka",
+   "zh": "",
+   "en": "Chernushka",
+   "ru": "ЧЕРНУШКА",
+   "aliases": [
+    "ЧЕРНУШКА"
+   ]
+  },
+  {
+   "key": "cherusti",
+   "zh": "",
+   "en": "Cherusti",
+   "ru": "ЧЕРУСТИ",
+   "aliases": [
+    "ЧЕРУСТИ"
+   ]
+  },
+  {
+   "key": "chulymskaya",
+   "zh": "",
+   "en": "Chulymskaya",
+   "ru": "ЧУЛЫМСКАЯ",
+   "aliases": [
+    "ЧУЛЫМСКАЯ"
+   ]
+  },
+  {
+   "key": "shorkistry",
+   "zh": "",
+   "en": "Shorkistry",
+   "ru": "ШОРКИСТРЫ",
+   "aliases": [
+    "ШОРКИСТРЫ"
+   ]
+  },
+  {
+   "key": "shumerlya",
+   "zh": "舒梅尔利亚",
+   "en": "Shumerlya",
+   "ru": "ШУМЕРЛЯ",
+   "aliases": [
+    "ШУМЕРЛЯ"
+   ]
+  },
+  {
+   "key": "shushary",
+   "zh": "",
+   "en": "Shushary",
+   "ru": "ШУШАРЫ",
+   "aliases": [
+    "ШУШАРЫ"
+   ]
+  },
+  {
+   "key": "yurga_i",
+   "zh": "",
+   "en": "Yurga i",
+   "ru": "ЮРГА I",
+   "aliases": [
+    "ЮРГА I"
+   ]
+  },
+  {
+   "key": "yamnoe",
+   "zh": "",
+   "en": "Yamnoe",
+   "ru": "ЯМНОЕ",
+   "aliases": [
+    "ЯМНОЕ"
+   ]
+  },
+  {
+   "key": "yar",
+   "zh": "",
+   "en": "Yar",
+   "ru": "ЯР",
+   "aliases": [
+    "ЯР"
+   ]
+  },
+  {
+   "key": "yartsevo",
+   "zh": "亚尔采沃",
+   "en": "Yartsevo",
+   "ru": "ЯРЦЕВО",
+   "aliases": [
+    "ЯРЦЕВО"
+   ]
+  }
+ ]
+}

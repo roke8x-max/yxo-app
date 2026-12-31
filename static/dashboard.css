@@ -564,3 +564,10 @@ tr:last-child td{border-bottom:0}
 .gate-err{min-height:16px;font-size:12px;color:var(--danger)}
 .gate-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .gate-foot{font-size:11px;color:var(--text-sub);text-align:center}
+
+/* ===== 任务50 R8：附件在线预览模态（PDF 内置流 / Excel 后端分页 HTML） ===== */
+.attv-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;border-bottom:1px solid var(--divider);font-size:13px;color:var(--text-strong)}
+.attv-meta .sub{color:var(--text-sub);font-size:12px}
+.attv-body{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg-subtle,#f7f8fa)}
+.attv-frame{flex:1;width:100%;min-height:320px;border:0;background:#fff}
+.attv-note{margin-right:auto;font-size:12px;color:var(--text-sub)}
