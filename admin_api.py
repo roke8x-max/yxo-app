@@ -1964,3 +1964,10 @@ def api_company_recipients_save():
         return jsonify(ok=False, msg=f"写入后下游取数失败：{type(e).__name__}: {e}",
                        backup=str(backup_path)), 500
     return jsonify(ok=True, backup=str(backup_path), verified=verified)
+
+
+# =============================================================================
+# 任务 48：个人驾驶舱后端接口（dashboard_api.py，路由挂在 admin_bp，权限沿用 record:read）
+# =============================================================================
+from dashboard_api import register_routes as _register_dashboard_routes
+_register_dashboard_routes(admin_bp)

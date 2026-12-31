@@ -56,3 +56,8 @@
 .rate-actions{display:inline-flex;gap:8px;margin-left:auto;justify-content:flex-end}
 .metric-strip.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .page-panel-body.list-page-body{padding:0}
+
+/* 任务48：admin 顶栏通知入口 / 去处置跳转 */
+.notice-jump{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--ds-border);border-radius:999px;background:var(--ds-surface);color:var(--ds-text);font-size:12px;text-decoration:none}
+.notice-jump:hover{border-color:var(--ds-primary);color:var(--ds-primary-text)}
+.notice-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--ds-danger);color:#fff;font-size:11px;font-weight:600;line-height:1}

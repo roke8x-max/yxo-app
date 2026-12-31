@@ -175,6 +175,14 @@ ROUTE_PERMISSIONS = {
     ("POST", "/api/mailbot/action"):   "mailbot:manage",
     ("GET", "/dashboard"):             "record:read",
     ("GET", "/api/dashboard/summary"): "record:read",
+    # 任务48：个人驾驶舱接口（全部沿用 record:read / 既有 CSRF；不新增鉴权方式）
+    ("GET", "/api/dashboard/snapshot"):          "record:read",
+    ("GET", "/api/dashboard/mail_detail"):       "record:read",
+    ("POST", "/api/dashboard/mail_forward"):     "record:read",
+    ("POST", "/api/dashboard/attachment_upload"): "record:read",
+    ("POST", "/api/dashboard/attachment_delete"): "record:read",
+    ("POST", "/api/dashboard/mail_action"):      "record:read",
+    ("POST", "/api/dashboard/todos"):            "record:read",
 }
 
 # spec §6.1：模块加载时预构建，供「未登记 → 403」判定
