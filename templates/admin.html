@@ -406,7 +406,9 @@ table input.cfg-edit-input{font-size:13px}
 <header class="topbar">
   <span class="breadcrumb">系统管理 / 后台运维</span>
   <span class="who"><span id="who" class="badge"></span><select id="whoSel" class="hidden"></select></span>
-  <a href="./">← 返回订舱数据管理</a>
+  <!-- 任务48：通知入口（去处置跳转到个人驾驶舱邮件处置台） -->
+  <a href="/dashboard" class="notice-jump" id="adminNoticeEntry" title="站内通知 · 去处置">通知 <b id="adminNoticeBadge" class="notice-badge">-</b></a>
+  <a href="./?view=data">← 返回订舱数据管理</a>
 </header>
 <nav class="system-tabs" aria-label="系统内页签">
   <div class="tabs-viewport"><div class="tabs-list" role="tablist">
@@ -2260,6 +2262,15 @@ function loadMailbot(){
   }
   document.addEventListener('change', syncPriceMetrics);
   setInterval(syncPriceMetrics, 1500);
+})();
+/* 任务48：通知入口计数（消费单一聚合快照；去处置跳驾驶舱邮件处置台） */
+(function () {
+  var b = document.getElementById('adminNoticeBadge');
+  if (!b) return;
+  fetch('api/dashboard/snapshot?light=1', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d && d.ok && d.notice_counts && d.notice_counts.total != null) b.textContent = d.notice_counts.total; })
+    .catch(function () { b.textContent = '-'; });
 })();
 </script>
 </body>

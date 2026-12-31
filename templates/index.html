@@ -5,12 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>YXO 订舱数据管理</title>
   <link rel="stylesheet" href="static/style.css?v=20261214tp">
+  <style>
+    /* 任务48：右上通知入口（占原「共 N 行」位置；台账行数仍由 app.js 写隐藏节点，不展示） */
+    .notice-entry{position:relative;display:inline-flex;align-items:center}
+    .notice-btn{position:relative;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #d9e1f2;border-radius:999px;background:#fff;font-size:13px;color:#33405a;cursor:pointer}
+    .notice-btn:hover{border-color:#396aff;color:#2f58db}
+    .notice-btn .badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f04455;color:#fff;font-size:11px;font-weight:600;line-height:1}
+    .notice-pop{position:absolute;top:38px;right:0;z-index:2000;width:420px;max-height:460px;overflow:auto;background:#fff;border:1px solid #e8edf6;border-radius:12px;box-shadow:0 12px 32px rgba(17,17,26,.13);padding:0 0 6px}
+    .notice-pop.hidden{display:none!important}
+    .notice-pop .np-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #eef2f8;background:#fff;font-weight:600;color:#1f2b45;font-size:13px}
+    .notice-pop .np-group{margin:10px 10px 4px;padding:6px 10px;font-size:12px;font-weight:600;color:#2f58db;background:#e9eefd;border-left:3px solid #396aff;border-radius:6px}
+    .notice-pop .np-group.warn{color:#9a6205;background:#fff5e3;border-left-color:#e8a93a}
+    .notice-pop .np-group.ok{color:#0f7a64;background:#eaf8f3;border-left-color:#16a085}
+    .notice-pop .np-item{padding:8px 14px;border-bottom:1px solid #eef2f8}
+    .notice-pop .np-item .t{font-size:13px;color:#1f2b45;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .notice-pop .np-item .m{font-size:12px;color:#7b879e;margin-top:2px}
+    .notice-pop .np-item .ops{margin-top:5px;display:flex;gap:8px}
+    .notice-pop .np-item .ops a,.notice-pop .np-item .ops button{border:1px solid #e8edf6;background:#fff;border-radius:5px;padding:2px 8px;font-size:12px;color:#2f58db;text-decoration:none;cursor:pointer}
+    .notice-pop .np-empty{padding:18px;text-align:center;color:#7b879e;font-size:12px}
+    .count.hidden,.pending.hidden{display:none!important}
+  </style>
+  <script>
+    /* 登录默认落地页 = 个人驾驶舱（/dashboard）；订舱数据主表经 /?view=data 或驾驶舱「订舱数据」标签进入 */
+    (function () {
+      if (location.pathname === "/" && !/[?&]view=data\b/.test(location.search)) {
+        location.replace("/dashboard");
+      }
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">YXO 订舱数据管理</div>
     <div class="topbar-right">
-      <a href="./dashboard" class="tbtn ghost">工作台</a>
+      <a href="./dashboard" class="tbtn ghost">驾驶舱</a>
       <label class="who">当前用户
         <span id="userLabel"></span>
         <select id="whoSel" class="hidden"></select>
@@ -18,8 +46,13 @@
       <button id="logoutBtn" class="tbtn ghost icon" title="登出">登出</button>
       <button id="chpwBtn" class="tbtn ghost hidden" title="修改密码">修改密码</button>
       <span id="filterBadge" class="filter-badge" title="点击清空所有列筛选" style="display:none"></span>
-      <span class="pending">待跟进 <b id="pending">0</b></span>
-      <span class="count">共 <b id="total">0</b> 行</span>
+      <!-- 任务48：通知入口占原「共 N 行」位置；「共 N 行」「待跟进」不再显示（app.js 仍写隐藏节点，防空引用） -->
+      <span class="pending hidden" aria-hidden="true"><b id="pending">0</b></span>
+      <span class="count hidden" aria-hidden="true">共 <b id="total">0</b> 行</span>
+      <div class="notice-entry" id="noticeEntry">
+        <button class="notice-btn" id="bellBtn" type="button" aria-haspopup="true" aria-expanded="false" title="站内通知">通知 <span class="badge" id="bellBadge">-</span></button>
+        <div class="notice-pop hidden" id="noticePop" role="dialog" aria-label="站内通知"></div>
+      </div>
     </div>
   </header>
 
@@ -258,5 +291,79 @@
 
   <script src="static/auth_mode.js"></script>
   <script src="static/app.js?v=20261214tp"></script>
+  <script>
+    /* 任务48：顶栏通知入口（消费 /api/dashboard/snapshot?light=1；去处置跳转驾驶舱邮件处置台） */
+    (function () {
+      var pop, btn, badge;
+      function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+      function closePop() { if (!pop) return; pop.classList.add("hidden"); btn && btn.setAttribute("aria-expanded", "false"); }
+      function openPop() {
+        if (!pop) return;
+        pop.classList.remove("hidden"); btn && btn.setAttribute("aria-expanded", "true");
+        load();
+      }
+      function jump(kind) {
+        var tab = ({ inbox_overdue: "inbox", pool: "pool", error: "error", manual: "manual" })[kind] || "all";
+        location.href = "/dashboard?qa=" + encodeURIComponent(tab);
+      }
+      function render(d) {
+        var nc = d.notice_counts || {}, items = d.notices || [];
+        badge.textContent = nc.total != null ? nc.total : items.length;
+        if (!pop || pop.classList.contains("hidden")) return;
+        var act = items.filter(function (n) { return n.group === "not_entered"; });
+        var pipe = items.filter(function (n) { return n.group === "in_pipeline"; });
+        var mf = items.filter(function (n) { return n.group === "manifest"; });
+        var row = function (n) {
+          var ops = n.kind === "inbox_overdue"
+            ? '<button type="button" data-nack="' + esc(n.id) + '">标记已处理</button> <a href="/dashboard?qa=inbox">去处置 ›</a>'
+            : n.kind === "manifest"
+            ? '<a href="/dashboard#batchCard">查看明细 ›</a>'
+            : '<a href="/dashboard?qa=' + ({ pool: "pool", error: "error", manual: "manual" })[n.kind] + '">去处置 ›</a>';
+          return '<div class="np-item"><div class="t" title="' + esc(n.subject) + '">' + esc(n.subject) + '</div><div class="m">' + esc(n.m || "") + '</div><div class="ops">' + ops + '</div></div>';
+        };
+        pop.innerHTML = '<div class="np-head"><span>站内通知</span><span style="font-weight:400;color:#7b879e;font-size:12px">共 ' + (d.counts && d.counts.total != null ? d.counts.total : items.length) + ' 项</span></div>'
+          + '<div class="np-group">未进入自动转发流程（' + act.length + ' 项 / 超期未读 ' + (nc.overdue_unread || 0) + ' 封）</div>' + (act.map(row).join("") || '<div class="np-empty">暂无</div>')
+          + '<div class="np-group warn">进入流程却没转走（' + pipe.length + ' 项）</div>' + (pipe.map(row).join("") || '<div class="np-empty">暂无</div>')
+          + '<div class="np-group ok">舱单导入变动（' + mf.length + ' 项）</div>' + (mf.map(row).join("") || '<div class="np-empty">暂无</div>');
+        pop.querySelectorAll("[data-nack]").forEach(function (b) {
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            fetch("api/mailbot/action", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "ack_notice", id: b.dataset.nack }) })
+              .then(function () { return load(); }).catch(function () {});
+          });
+        });
+      }
+      function load() {
+        return fetch("api/dashboard/snapshot?light=1", { credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.ok) render(d); })
+          .catch(function () {});
+      }
+      document.addEventListener("DOMContentLoaded", function () {
+        /* 从驾驶舱点客编跳转而来（?view=data&code=XXX）：在主表搜索框填入客编并触发筛选 */
+        try {
+          var qs = new URLSearchParams(location.search);
+          var code = qs.get("code") || "";
+          if (code) {
+            var tries = 0;
+            var t = setInterval(function () {
+              var inp = document.getElementById("search");
+              if (inp) {
+                clearInterval(t);
+                inp.value = code;
+                inp.dispatchEvent(new Event("input", { bubbles: true }));
+              } else if (++tries > 150) { clearInterval(t); }
+            }, 100);
+          }
+        } catch (e) {}
+        btn = document.getElementById("bellBtn"); badge = document.getElementById("bellBadge"); pop = document.getElementById("noticePop");
+        if (!btn || !pop) return;
+        btn.addEventListener("click", function (e) { e.stopPropagation(); if (pop.classList.contains("hidden")) openPop(); else closePop(); });
+        document.addEventListener("click", function (e) { if (!e.target.closest("#noticeEntry")) closePop(); });
+        load();
+        setInterval(function () { if (!document.hidden && pop.classList.contains("hidden")) load(); }, 30000);
+      });
+    })();
+  </script>
 </body>
 </html>
