@@ -1253,6 +1253,28 @@ function jumpToRow(id) {
     }
   }, 60);
 }
+/* 任务51 P8：从驾驶舱点客编跳转（?code=XXX）：搜索筛选生效、表格渲染完成后，
+   定位首条匹配客编（退而求其次匹配箱号）的行，翻到所在页并复用 jumpToRow 高亮滚动 */
+function jumpToCode(code) {
+  const q = String(code || "").trim().toLowerCase();
+  if (!q) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (++tries > 100) { clearInterval(timer); return; }   // 数据/筛选 10 秒内仍未就绪则放弃
+    const rows = (typeof getView === "function" && typeof DATA !== "undefined" && DATA.length) ? getView() : [];
+    if (!rows.length) return;
+    const hit = rows.find((r) => String(r["客户编码"] || "").trim().toLowerCase() === q)
+      || rows.find((r) => String(r["箱号"] || "").trim().toLowerCase() === q);
+    if (!hit) return;
+    clearInterval(timer);
+    const ps = (STATE.pageSize && STATE.pageSize > 0 && STATE.pageSize < 900000) ? STATE.pageSize : 900000;
+    const idx = rows.indexOf(hit);
+    if (idx >= 0) STATE.page = (ps >= 900000) ? 0 : Math.floor(idx / ps);
+    renderAll();
+    setTimeout(() => jumpToRow(hit.id), 60);
+  }, 100);
+}
+window.jumpToCode = jumpToCode;
 function mkInput(r, field) {
   const c = colDef(field);
   if (c) return mkEditor(r, c);

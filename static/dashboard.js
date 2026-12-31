@@ -220,7 +220,7 @@ function renderNotices(){
     const id=b.dataset.ack;
     const row=inboxRows.find(x=>x.id===id);
     let resp={ok:false,reason:'缺少该通知对应的邮件记录'};
-    if(row){try{resp=await apiPost('/api/dashboard/mail_action',{ref:row.ref,action:'ack_inbox'})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}}
+    if(row){try{resp=await apiPost('api/dashboard/mail_action',{ref:row.ref,action:'ack_inbox'})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}}
     if(resp&&resp.ok){await refreshData(false);setNoticePop(!$('#noticePop').hidden);showToast('已标记已处理','该组回复链已整组标记，通知已撤下','success')}
     else showToast('标记失败 '+(resp&&resp.reason?resp.reason:'请稍后重试'),'','error');
   }));
@@ -332,7 +332,7 @@ async function runQaAction(btn,rowKey,act,pendingLabel,successLabel){
   btn.dataset.state='pending';btn.disabled=true;btn.setAttribute('aria-busy','true');btn.setAttribute('aria-disabled','true');
   btn.querySelector('.qa-label').textContent=pendingLabel;
   let resp=null;
-  try{resp=await apiPost('/api/dashboard/mail_action',{ref:r.ref,action:mapAct[act]||act})}
+  try{resp=await apiPost('api/dashboard/mail_action',{ref:r.ref,action:mapAct[act]||act})}
   catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
   if(!resp||!resp.ok){
     btn.dataset.state='idle';btn.disabled=false;btn.removeAttribute('aria-busy');btn.removeAttribute('aria-disabled');
@@ -434,7 +434,7 @@ async function holdComplete(){
   const keep=mdAtts.filter(a=>a.orig).map(a=>a.index);
   const uploads=mdAtts.filter(a=>a.token).map(a=>a.token);
   let resp=null;
-  try{resp=await apiPost('/api/dashboard/mail_forward',{ref:mdInfo.ref,subject:sub,to,cc,body:($('#mdBody')?.value)??mdInfo.body??'',companies:mdCompanies,keep_attachments:keep,attachments:uploads})}
+  try{resp=await apiPost('api/dashboard/mail_forward',{ref:mdInfo.ref,subject:sub,to,cc,body:($('#mdBody')?.value)??mdInfo.body??'',companies:mdCompanies,keep_attachments:keep,attachments:uploads})}
   catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
   btn.disabled=false;btn.removeAttribute('aria-busy');
   if(!resp||!resp.ok){
@@ -470,7 +470,7 @@ const extractMail=s=>(String(s||'').match(/[\w.+-]+@[\w.-]+/)||[''])[0];
 const mdSenderMail=()=>OWNER_MAIL[COMPANY_OWNER[mdCompanies[0]]]||OWNER_MAIL[CUR_USER];
 function renderMdAtts(){
   $('#mdAttList').innerHTML=mdAtts.map((a,i)=>`<span class="md-att-chip">📎 ${esc(a.name)} <span class="sub">(${esc(a.type)})</span><button type="button" data-att-del="${i}" aria-label="移除附件">✕</button></span>`).join('')||'<span class="sub">无附件</span>';
-  $$('[data-att-del]',$('#mdAttList')).forEach(b=>b.onclick=()=>{const i=+b.dataset.attDel,a=mdAtts[i];if(a&&a.token){apiPost('/api/dashboard/attachment_delete',{token:a.token}).catch(()=>{})}mdAtts.splice(i,1);renderMdAtts()});
+  $$('[data-att-del]',$('#mdAttList')).forEach(b=>b.onclick=()=>{const i=+b.dataset.attDel,a=mdAtts[i];if(a&&a.token){apiPost('api/dashboard/attachment_delete',{token:a.token}).catch(()=>{})}mdAtts.splice(i,1);renderMdAtts()});
 }
 function syncMdFields(){
   if(!mdInfo)return;
@@ -495,7 +495,7 @@ async function openMailDrawer(r){
   $('#mailDrawerBody').innerHTML='<div class="empty">正在读取真实邮件（邮箱只读抓取，不置已读）…</div>';
   mdDownInside=true;openOverlay($('#mailDrawer'));
   let resp=null;
-  try{resp=await apiGet('/api/dashboard/mail_detail?ref='+encodeURIComponent(r.ref||''))}
+  try{resp=await apiGet('api/dashboard/mail_detail?ref='+encodeURIComponent(r.ref||''))}
   catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
   if(!resp||!resp.ok||!resp.mail){
     $('#mailDrawerBody').innerHTML='<div class="empty">读取邮件失败：'+esc((resp&&resp.reason)||'请稍后重试')+' <button class="mini-btn" type="button" id="mdRetry">重试</button></div>';
@@ -551,7 +551,7 @@ async function openMailDrawer(r){
     for(const f of [...e.target.files]){
       const fd=new FormData();fd.append('file',f);
       let up=null;
-      try{up=await apiPostForm('/api/dashboard/attachment_upload',fd)}catch(err){up={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
+      try{up=await apiPostForm('api/dashboard/attachment_upload',fd)}catch(err){up={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
       if(up&&up.ok&&up.meta){mdAtts.push({name:up.meta.name,type:up.meta.type,token:up.meta.token,size:up.meta.size});renderMdAtts()}
       else showToast('附件添加失败 '+(f.name||''),(up&&up.reason)||'','error');
     }
@@ -574,10 +574,10 @@ function openAttPreview(a){
   $('#attvMeta').innerHTML='<span class="nm">📎 '+esc(a.name||'')+'</span><span class="sub">'+esc(a.type||'')+(fmtAttSize(a.size)?' · '+fmtAttSize(a.size):'')+'</span>';
   const body=$('#attvBody');
   if(a.preview==='pdf'){
-    const href=_apiUrl('/api/dashboard/attachment_stream?'+qs);
+    const href=_apiUrl('api/dashboard/attachment_stream?'+qs);
     body.innerHTML='<iframe class="attv-frame" title="PDF 预览：'+esc(a.name||'')+'" src="'+esc(href)+'"></iframe>';
   }else if(a.preview==='excel'){
-    const href=_apiUrl('/api/dashboard/attachment_preview?'+qs);
+    const href=_apiUrl('api/dashboard/attachment_preview?'+qs);
     body.innerHTML='<iframe class="attv-frame" title="Excel 预览：'+esc(a.name||'')+'" src="'+esc(href)+'"></iframe>';
   }else{
     body.innerHTML='<div class="empty">该附件类型暂不支持在线预览（仅支持 .pdf / .xls / .xlsx）</div>';
@@ -652,6 +652,26 @@ $$('#qaTabs button').forEach(b=>b.addEventListener('click',()=>{qaFilter=b.datas
 /* ===== 今日已转发明细（新旧库合并、按公司/邮件类型切换） ===== */
 let fwdRows=[];
 let fwdGroup='all';
+/* 任务51 P6：运踪类转发记录补摘要（train N · M 箱）与展开清单；
+   映射唯一来源 dashboard_tracking_state（与运踪信息卡片同源），无映射留空、不猜主库 */
+function fwdSummaryHtml(r){
+  const n=+((r||{}).box_count||0);
+  if(!(r&&r.train_no&&n>0))return esc((r&&r.code)||'');
+  return `<button class="mini-btn" type="button" data-fwd-train="${esc(r.train_no)}" title="点击展开该班列的客编 / 箱号清单">train ${esc(r.train_no)} · ${n} 箱 ▾</button>`;
+}
+function fwdDetailHtml(r,cols){
+  const n=+((r||{}).box_count||0);
+  if(!(r&&r.train_no&&n>0))return '';
+  const items=(r.box_list||[]).map(x=>`<tr><td>${esc(x.code||'-')}</td><td>${esc(x.box||'-')}</td></tr>`).join('');
+  return `<tr class="fwd-detail" data-fwd-detail="${esc(r.train_no)}"${r.company?` data-fwd-co="${esc(r.company)}"`:''} hidden><td colspan="${cols}" style="padding:6px 10px"><div style="font-size:12px;font-weight:600;color:var(--primary-text);margin-bottom:4px">train ${esc(r.train_no)} · ${n} 箱${r.company?' · '+esc(r.company):''}</div><table><thead><tr><th>客编</th><th>箱号</th></tr></thead><tbody>${items||'<tr><td colspan="2" style="text-align:center;color:var(--text-sub)">无映射</td></tr>'}</tbody></table></td></tr>`;
+}
+function bindFwdSummary(root){
+  $$('[data-fwd-train]',root).forEach(b=>b.addEventListener('click',()=>{
+    const tr=b.closest('tr');
+    const det=tr&&tr.nextElementSibling;
+    if(det&&det.dataset.fwdDetail===b.dataset.fwdTrain)det.hidden=!det.hidden;
+  }));
+}
 function renderFwd(){
   const dph=demoPlaceholder();if(dph){$('#fwdBody').innerHTML=dph;$('#fwdModalTitle').textContent='今日已转发明细（异常态）';bindDemoRetry($('#fwdBody'));return}
   const rs=fwdGroup==='all'?fwdRows:[...fwdRows].sort((a,b)=>String(a[fwdGroup]).localeCompare(String(b[fwdGroup])));
@@ -659,11 +679,12 @@ function renderFwd(){
   if(fwdGroup==='company'||fwdGroup==='robot'){
     const groups={};rs.forEach(r=>(groups[r[fwdGroup]]||=[]).push(r));
     html=Object.entries(groups).map(([k,list])=>`<div style="margin-bottom:14px"><div style="font-weight:600;color:var(--primary-text);margin-bottom:6px">${esc(k)} <span style="font-weight:400;color:var(--text-sub)">(${list.length} 封)</span></div>
-      <table><thead><tr><th>客编</th><th>箱号</th><th>邮件类型</th><th>负责公司</th><th>时间</th></tr></thead><tbody>${list.map(r=>`<tr><td>${r.code}</td><td>${r.box}</td><td>${r.robot}</td><td>${r.company}</td><td>${r.t}</td></tr>`).join('')}</tbody></table></div>`).join('');
+      <table><thead><tr><th>客编</th><th>箱号</th><th>邮件类型</th><th>负责公司</th><th>时间</th></tr></thead><tbody>${list.map(r=>`<tr><td>${fwdSummaryHtml(r)}</td><td>${esc(r.box||'-')}</td><td>${esc(r.robot)}</td><td>${esc(r.company)}</td><td>${r.t}</td></tr>${fwdDetailHtml(r,5)}`).join('')}</tbody></table></div>`).join('');
   }else{
-    html=`<table><thead><tr><th>客编</th><th>箱号</th><th>邮件类型</th><th>负责公司</th><th>时间</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${r.code}</td><td>${r.box}</td><td>${r.robot}</td><td>${r.company}</td><td>${r.t}</td></tr>`).join('')}</tbody></table><div style="margin-top:8px;font-size:12px;color:var(--text-sub)">共 ${rs.length} 条（新旧系统合计 · 按本地日期统计）</div>`;
+    html=`<table><thead><tr><th>客编</th><th>箱号</th><th>邮件类型</th><th>负责公司</th><th>时间</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${fwdSummaryHtml(r)}</td><td>${esc(r.box||'-')}</td><td>${esc(r.robot)}</td><td>${esc(r.company)}</td><td>${r.t}</td></tr>${fwdDetailHtml(r,5)}`).join('')}</tbody></table><div style="margin-top:8px;font-size:12px;color:var(--text-sub)">共 ${rs.length} 条（新旧系统合计 · 按本地日期统计）</div>`;
   }
   $('#fwdBody').innerHTML=html;
+  bindFwdSummary($('#fwdBody'));
 }
 $$('#fwdGroup button').forEach(b=>b.addEventListener('click',()=>{fwdGroup=b.dataset.g;$$('#fwdGroup button').forEach(x=>x.classList.toggle('active',x===b));renderFwd()}));
 const MODALS=['#fwdModal','#fwdHistoryModal','#todoAddModal','#todoHistoryModal','#unshippedModal','#trackingModal','#queueActionModal','#mailDrawer','#attPreviewModal'];
@@ -678,7 +699,10 @@ function _topOverlay(){
 function openOverlay(el){
   if(el.classList.contains('drawer')){
     if(el._hideTimer){clearTimeout(el._hideTimer);el._hideTimer=null}
-    void el.offsetWidth;el.classList.add('in');
+    /* 任务51 P9：先显示（初态 translateX(100%)）→ 强制重排 → 加 in，才能产生从右往左的进场过渡 */
+    el.hidden=false;
+    void el.offsetWidth;
+    el.classList.add('in');
   }
   if($('#scrim').hidden)_overlayPrevFocus=document.activeElement;
   setNoticePop(false);
@@ -730,14 +754,14 @@ let fhQuery='',fhCompany='';
 function renderFwdHist(){
   const dph=demoPlaceholder();if(dph){$('#fhBody').innerHTML=dph;bindDemoRetry($('#fhBody'));return}
   const q=fhQuery.toLowerCase();
-  const rs=FWD_HISTORY.filter(x=>(!q||String(x.code||'').toLowerCase().includes(q)||String(x.box||'').toLowerCase().includes(q)||String(x.train||'').toLowerCase().includes(q))
+  const rs=FWD_HISTORY.filter(x=>(!q||String(x.code||'').toLowerCase().includes(q)||String(x.box||'').toLowerCase().includes(q)||String(x.train||'').toLowerCase().includes(q)||String(x.train_no||'').toLowerCase().includes(q))
     &&(!fhCompany||x.company===fhCompany)
     &&(!fwdHistRange||(x.date>=fwdHistRange.start&&x.date<=fwdHistRange.end)));
   $('#fhStatus').textContent='共 '+rs.length+' 条'+(fhQuery||fhCompany||fwdHistRange?'（已筛选）':'');
   $('#fhBody').innerHTML=rs.length?`<table><thead><tr><th>转发日期</th><th>负责公司</th><th>客编</th><th>箱号</th><th>班列号</th><th>邮件类型</th></tr></thead><tbody>${
-    rs.map(x=>`<tr><td>${x.date}</td><td>${esc(x.company)}</td>${codeCellHtml(x.code)}<td>${esc(x.box||'-')}</td><td>${esc(x.train||'-')}</td><td>${esc(x.robot)}</td></tr>`).join('')
+    rs.map(x=>`<tr><td>${x.date}</td><td>${esc(x.company)}</td><td>${(+x.box_count>0&&x.train_no)?fwdSummaryHtml(x):codeCellHtml(x.code)}</td><td>${esc(x.box||'-')}</td><td>${esc(x.train||'-')}</td><td>${esc(x.robot)}</td></tr>${fwdDetailHtml(x,6)}`).join('')
   }</tbody></table>`:'<div class="empty">没有符合条件的历史转发记录</div>';
-  bindCodeActions($('#fhBody'));
+  bindCodeActions($('#fhBody'));bindFwdSummary($('#fhBody'));
 }
 function openFhCompanyPop(){
   closeDatePops(true);
@@ -792,6 +816,8 @@ const FIELD_LABEL={'客户编码':'客编','箱号':'箱号','开票子公司名
 let calY=2026,calM=11,calInit=false; // 0-based
 let CAL_TODAY='';
 const calDeparted=ds=>ds<CAL_TODAY;
+/* 任务51 P10：班列类型 → 日历配色（专列 special / 散舱 bulk；与蓝、绿两色区分的第三/第四色） */
+const calKindOf=k=>String(k||'').includes('专列')?'special':String(k||'').includes('散舱')?'bulk':'';
 /* 发班日历只看待我处理：按负责公司归属过滤每条记录 */
 function myCalTrains(ds){
   return (CAL_RECORDS[ds]||[]).map(t=>({...t,rows:t.rows.filter(r=>!mineCal||ownerOf(r.company)===CUR_USER)})).filter(t=>t.rows.length);
@@ -806,7 +832,10 @@ function renderCal(){
   for(let d=1;d<=days;d++){
     const ds=key+'-'+pad(d), list=myCalTrains(ds);
     const today=(ds===CAL_TODAY);
-    html+=`<div class="cal-day ${list.length?'has':''} ${list.length&&calDeparted(ds)?'departed':''} ${today?'today':''}" data-date="${ds}" ${list.length?'role="button" tabindex="0" aria-label="'+ds+'，'+list.length+' 班，回车查看班列记录"':''}>
+    // 任务51 P10：按班列类型（专列/散舱）给日期格配色；同时存在则双色叠加
+    const hasSp=list.some(t=>calKindOf(t.kind)==='special'),hasBk=list.some(t=>calKindOf(t.kind)==='bulk');
+    const kindCls=(hasSp?' has-special':'')+(hasBk?' has-bulk':'');
+    html+=`<div class="cal-day ${list.length?'has':''}${kindCls} ${list.length&&calDeparted(ds)?'departed':''} ${today?'today':''}" data-date="${ds}" ${list.length?'role="button" tabindex="0" aria-label="'+ds+'，'+list.length+' 班，回车查看班列记录"':''}>
       <span class="d">${d}</span>${list.length?`<span class="cnt">${list.length} 班</span>`:''}</div>`;
   }
   $('#calGrid').innerHTML=html;
@@ -814,7 +843,7 @@ function renderCal(){
     el.addEventListener('mouseenter',e=>{
       const list=myCalTrains(el.dataset.date);
       const tip=$('#calTip');
-      tip.innerHTML=list.map(t=>`<div><b>${t.train}</b> · ${calDeparted(el.dataset.date)?'已发班列':'未发班列'} → ${t.dest} <span class="ln">(${t.rows.length} 条记录)</span></div>`).join('');
+      tip.innerHTML=list.map(t=>`<div><b>${t.train}</b>${t.kind?'（'+esc(t.kind)+'）':''} · ${calDeparted(el.dataset.date)?'已发班列':'未发班列'} → ${t.dest} <span class="ln">(${t.rows.length} 条记录)</span></div>`).join('');
       tip.hidden=false;
       const r=el.getBoundingClientRect();tip.style.left=Math.min(r.left,innerWidth-280)+'px';tip.style.top=(r.bottom+6)+'px';
     });
@@ -833,7 +862,7 @@ function bindCodeActions(root){
   $$('[data-goto]',root).forEach(b=>b.addEventListener('click',()=>{
     closeOverlay();
     /* 跳订舱数据主表并按客编筛选定位（主表仅在 ?view=data 时不被重定向到驾驶舱） */
-    location.href='/?view=data&code='+encodeURIComponent(b.dataset.goto||'');
+    location.href='./?view=data&code='+encodeURIComponent(b.dataset.goto||'');
   }));
   $$('[data-copy]',root).forEach(b=>b.addEventListener('click',async()=>{
     const text=b.dataset.copy;
@@ -851,6 +880,7 @@ function openTrainDrawer(date){
     <div style="margin-bottom:22px">
       <div class="train-bar">
         <span class="tag">${t.train}</span>
+        ${t.kind?`<span class="tag ${calKindOf(t.kind)==='special'?'sp':'bulk'}">${esc(t.kind)}</span>`:''}
         <span class="tag ${calDeparted(date)?'green':'warn-soft'}">${kind}</span>
         <span class="meta"><span class="k">目的站：</span><span class="v">${esc(t.dest)}</span> <span class="sep">·</span> <span class="k">口岸：</span><span class="v">${esc(t.rows[0]?.port||'-')}</span> <span class="sep">·</span> <span class="cnt">${t.rows.length} <span class="k">条记录</span></span></span>
       </div>
@@ -906,7 +936,7 @@ function renderTodo(){
     const t=todos.find(x=>String(x.id)===String(b.dataset.todo));if(!t)return;
     const wasDone=!!t.done;
     let resp=null;
-    try{resp=await apiPost('/api/dashboard/todos',{op:'toggle',id:t.id})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
+    try{resp=await apiPost('api/dashboard/todos',{op:'toggle',id:t.id})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
     if(!resp||!resp.ok){showToast('待办更新失败',(resp&&resp.reason)||'请稍后重试','error');return}
     todos=resp.todos||todos;handledTodos=resp.handled_todos||handledTodos;
     if(wasDone){renderTodo();showToast('已恢复为待办',t.text,'info')}
@@ -922,12 +952,12 @@ $('#ckHide').addEventListener('click',()=>{
 });
 $('#todoFold').addEventListener('click',()=>{showDone=!showDone;$('#todoFold').setAttribute('aria-expanded',String(showDone));renderTodo()});
 /* 写待办：模态窗口，回车换行不提交，Ctrl+回车或点「添加」确认 */
-function openAddTodo(){const m=$('#todoAddModal');openOverlay(m);$('#todoAddInput').value='';setTimeout(()=>$('#todoAddInput').focus(),60)}
+function openAddTodo(){const m=$('#todoAddModal');openOverlay(m);$('#todoAddInput').value='';const cnt=$('#todoAddCount');if(cnt)cnt.textContent='0 / 500';setTimeout(()=>$('#todoAddInput').focus(),60)}
 $('#quickAddTodo').addEventListener('click',openAddTodo);
 async function confirmAddTodo(){
   const v=$('#todoAddInput').value.trim();if(!v){showToast('先写点内容吧','空待办不会保存','warning');return}
   let resp=null;
-  try{resp=await apiPost('/api/dashboard/todos',{op:'add',text:v})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
+  try{resp=await apiPost('api/dashboard/todos',{op:'add',text:v})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
   if(!resp||!resp.ok){showToast('添加失败',(resp&&resp.reason)||'请稍后重试','error');return}
   todos=resp.todos||todos;handledTodos=resp.handled_todos||handledTodos;
   $('#todoAddInput').value='';closeOverlay();renderTodo();showToast('已添加待办',v.replace(/\n/g,' '),'success');
@@ -936,6 +966,7 @@ $('#todoConfirm').addEventListener('click',confirmAddTodo);
 $('#todoAddInput').addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();confirmAddTodo()}
 });
+$('#todoAddInput').addEventListener('input',()=>{const cnt=$('#todoAddCount');if(cnt)cnt.textContent=$('#todoAddInput').value.length+' / 500'});
 /* 手动刷新见下方 doRefresh(true)，此处不重复绑定 */
 /* 已完成每日 24:00 定时归档（跨日 00:00 触发一次；正式落码由后端定时任务执行） */
 let lastArchiveDay=dsOf(new Date());
@@ -1280,19 +1311,22 @@ $('#histReset').addEventListener('click',()=>{
   $('#rangeDateBtn').classList.add('empty');
   renderHist();
 });
-function renderHist(){
+function histFilteredRows(){
   const pool=histQuery?[...todos.map(t=>({...t,handled:false})),...handledTodos]:todos;
   const q=histQuery.toLowerCase();
   // 搜索只按待办内容匹配，日期筛选用上方月份/范围控件（含单日），避免搜「1」被所有日期命中
-  const rs=pool.filter(t=>histQuery
+  return pool.filter(t=>histQuery
     ? t.text.toLowerCase().includes(q)
     : ((!histMonth||t.date.startsWith(histMonth))&&(!histRange||(t.date>=histRange.start&&t.date<=histRange.end))));
+}
+function renderHist(){
+  const rs=histFilteredRows();
   $('#histCount').textContent='共 '+rs.length+' 条'+(histQuery?'（按内容搜索全部待办）':'');
   $('#histList').innerHTML=rs.length?`<table><thead><tr><th style="width:24px"></th><th>待办内容</th><th>日期</th><th>状态</th></tr></thead><tbody>${rs.map(t=>`<tr><td>${t.handled?'<span style="color:var(--text-sub);font-size:12px;padding-left:6px">✓</span>':cbxHtml(t.done,t.id)}</td><td style="white-space:pre-wrap;word-break:break-word;${t.done?'text-decoration:line-through;color:var(--text-sub)':''}">${markText(t.text,histQuery)}</td><td>${t.date}</td><td><span class="tag ${t.done?'green':''}">${t.handled?'已处理':t.archived?'已归档':t.done?'已完成':'待办'}</span></td></tr>`).join('')}</tbody></table>`
     :'<div class="empty">'+(histQuery?'没有匹配的待办':'所选条件下没有历史待办')+'</div>';
   $$('#histList [data-todo]').forEach(b=>b.addEventListener('click',async()=>{
     const t=todos.find(x=>String(x.id)===String(b.dataset.todo));if(!t)return;
-    let resp=null;try{resp=await apiPost('/api/dashboard/todos',{op:'toggle',id:t.id})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
+    let resp=null;try{resp=await apiPost('api/dashboard/todos',{op:'toggle',id:t.id})}catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
     if(resp&&resp.ok){todos=resp.todos||todos;handledTodos=resp.handled_todos||handledTodos;settling.delete(t.id);renderHist();renderTodo()}
     else showToast('待办更新失败',(resp&&resp.reason)||'请稍后重试','error');
   }));
@@ -1302,6 +1336,21 @@ $('#histSearch').addEventListener('input',e=>{
   $('#histSearchClear').classList.toggle('dim',!histQuery);
   renderHist();
 });
+/* 任务51 P4：历史待办导出——当前筛选结果，仅「时间」「具体内容」两列，UTF-8 BOM CSV（Excel/WPS 直开不乱码） */
+function exportHistCsv(){
+  const rs=histFilteredRows();
+  if(!rs.length){showToast('没有可导出的待办','当前筛选条件下无历史待办','warning');return}
+  const cell=v=>{const s=String(v==null?'':v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const lines=['时间,具体内容'];
+  rs.forEach(t=>lines.push(cell(t.date)+','+cell(t.text)));
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  const d=new Date(),fn='历史待办_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.csv';
+  a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},400);
+  showToast('已导出 '+rs.length+' 条待办',fn+'（时间 · 具体内容 两列）','success');
+}
+$('#histExportBtn').addEventListener('click',exportHistCsv);
 $('#histSearchClear').addEventListener('click',()=>{resetHistSearch();$('#histSearch').focus();renderHist()});
 $('#historyBtn').addEventListener('click',()=>{closeDatePops();resetHistSearch();renderHist();openOverlay($('#todoHistoryModal'))});
 
@@ -1394,7 +1443,7 @@ function moveTabSelection(){
   if(!a)return;s.style.width=a.offsetWidth+'px';s.style.transform='translateX('+(a.offsetLeft-12)+'px)';
 }
 $$('#mainTabs .tab').forEach(b=>b.addEventListener('click',()=>{
-  if(b.dataset.tab==='data'){location.href='/?view=data';return}
+  if(b.dataset.tab==='data'){location.href='./?view=data';return}
   if(b.classList.contains('active'))return;
   $$('#mainTabs .tab').forEach(x=>x.classList.toggle('active',x===b));moveTabSelection();
 }));
@@ -1442,8 +1491,10 @@ function renderTracking(){
   $('#trackingSummary').textContent='提示 '+notice+' · 告警 '+alarm;
   $('#tkMineInfo').textContent='共 '+rows.length+' 条待我处理';
   const shown=trackFilter==='all'?rows:rows.filter(x=>levelOf(x)===trackFilter);
+  // 任务51 P2：卡片内最多 6 条；超出给「查看全部 N 条 ›」入口（复用运踪信息模态），≤6 条不显示
+  const cap=shown.slice(0,6);
   // 充分利用整卡宽度，两行展示全部字段，不截断箱号/班列/位置
-  $('#trackingList').innerHTML=shown.length?shown.map(x=>{
+  $('#trackingList').innerHTML=cap.length?cap.map(x=>{
     const lv=levelOf(x);
     return `<div class="track-item ${lv==='normal'?'':lv}" data-box="${esc(x.box)}">
       <div class="track-top">${trackTag(x.days,x.level)}<span class="track-box">${esc(x.box)}</span><span class="code-cell"><button class="code-link" type="button" data-goto="${esc(x.code)}">${esc(x.code)}</button><button class="copy-btn" type="button" data-copy="${esc(x.code)}" aria-label="复制客编" title="复制客编">${COPY_SVG}</button></span><button class="mini-btn" type="button" data-delivered="${esc(x.box)}">已送达</button><span class="track-age">${x.days===0?'今天':x.days+' 天未收'}</span></div>
@@ -1451,6 +1502,13 @@ function renderTracking(){
       <div class="track-loc"><span class="k">最新运踪位置：</span>${esc(x.loc||'—')}</div>
     </div>`;
   }).join(''):'<div class="empty">该分类暂无箱子</div>';
+  if(shown.length>6){
+    const more=document.createElement('div');
+    more.style.cssText='text-align:center;padding:8px 0 2px';
+    more.innerHTML='<button class="mini-btn" id="tkMoreBtn" type="button">查看全部 '+shown.length+' 条 ›</button>';
+    $('#trackingList').appendChild(more);
+    $('#tkMoreBtn').addEventListener('click',e=>{e.stopPropagation();openTrackingModal()});
+  }
   bindCodeActions($('#trackingList'));bindDeliveredActions($('#trackingList'));
 }
 $$('#trackTabs button').forEach(b=>b.addEventListener('click',()=>{
@@ -1477,7 +1535,7 @@ function bindDeliveredActions(root){
     const row=TRACKING.find(x=>x.box===box)||{};
     b.disabled=true;
     let resp=null;
-    try{resp=await apiPost('/api/dashboard/tracking_delivered',{op:'deliver',code:row.code||'',box})}
+    try{resp=await apiPost('api/dashboard/tracking_delivered',{op:'deliver',code:row.code||'',box})}
     catch(err){resp={ok:false,reason:'网络异常：'+(err.message||'请稍后重试')}}
     b.disabled=false;
     if(!resp||!resp.ok){showToast('标记送达失败：'+box,(resp&&resp.reason)||'请稍后重试','error');return;}
@@ -1552,7 +1610,7 @@ let lastRefresh=Date.now();
 window.__forceRefreshFail=false; // QA 可置 true 复现刷新失败态；正式版由接口异常触发
 async function refreshData(manual=false){
   if(window.__forceRefreshFail)throw new Error('模拟接口异常');
-  const r=await apiGet('/api/dashboard/snapshot');
+  const r=await apiGet('api/dashboard/snapshot');
   if(!r||!r.ok)throw new Error((r&&r.reason)||'接口返回异常');
   applySnapshot(r);
   if(!calInit&&SNAP.today){calInit=true;calY=+SNAP.today.slice(0,4);calM=+SNAP.today.slice(5,7)-1;}
